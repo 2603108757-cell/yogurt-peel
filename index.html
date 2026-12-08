@@ -1,0 +1,2896 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>撕盖解压挑战 · 完整典藏版</title>
+  <script src="./tailwindcss.js"></script>
+  <script src="./confetti.min.js" defer></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow-x: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #efe7db;
+      color: #2b2623;
+    }
+    body {
+      background-image:
+        linear-gradient(128deg, rgba(255, 250, 240, 0.72) 0%, rgba(255, 250, 240, 0.12) 38%, rgba(214, 196, 174, 0.22) 55%, rgba(255, 248, 236, 0.45) 75%, rgba(206, 186, 162, 0.35) 100%),
+        radial-gradient(circle at 50% 42%, rgba(255, 252, 246, 0.88) 0%, rgba(239, 229, 214, 0.92) 68%, rgba(220, 206, 188, 0.98) 100%);
+    }
+    #gameCanvas {
+      touch-action: none;
+      cursor: grab;
+      display: block;
+    }
+    #gameCanvas.grabbing {
+      cursor: grabbing;
+    }
+    #gameCanvas.wiping {
+      cursor: crosshair;
+    }
+    .glass-panel {
+      background: rgba(255, 253, 249, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 8px 30px rgba(82, 65, 48, 0.09);
+    }
+    .level-btn, .mode-btn {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .level-btn.active, .mode-btn.active {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.13);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .history-scroll::-webkit-scrollbar {
+      height: 4px;
+    }
+    .history-scroll::-webkit-scrollbar-thumb {
+      background: rgba(120, 105, 90, 0.24);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+  <!-- Top Header -->
+  <header class="w-full max-w-3xl mx-auto px-3 pt-3 sm:px-5 sm:pt-4 flex flex-wrap items-center justify-between gap-2 z-10">
+    <div class="flex items-center gap-2.5">
+      <div id="brandIcon" class="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-600 to-stone-800 flex items-center justify-center shadow-sm text-white font-extrabold text-sm tracking-tight transition-colors">
+        撕
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-stone-800 leading-tight">撕盖解压挑战</h1>
+        <p id="levelSubtitle" class="text-[11px] text-stone-500 leading-tight">Lv.1 冰美式 · 低黏度热身，可随时松手换气</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      <!-- Mode Toggle -->
+      <div class="glass-panel rounded-full p-0.5 flex items-center text-[11px] font-bold">
+        <button id="modeFreeBtn" type="button" class="mode-btn active px-2.5 py-1 rounded-full bg-stone-900 text-white">自由</button>
+        <button id="modeBeltBtn" type="button" class="mode-btn px-2.5 py-1 rounded-full text-stone-600 hover:text-stone-900">60s 传送带</button>
+      </div>
+
+      <!-- Collection / Museum Button -->
+      <button id="museumBtn" type="button" class="glass-panel hover:bg-white rounded-full px-2.5 py-1.5 flex items-center gap-1 text-xs font-bold text-stone-700 transition active:scale-95" title="翻车与成就图鉴">
+        <span>🏆</span>
+        <span>图鉴</span>
+        <span id="museumProgress" class="text-[11px] text-amber-600 font-extrabold">0/8</span>
+      </button>
+
+      <!-- Streak Pill -->
+      <div class="glass-panel rounded-full px-2.5 py-1.5 flex items-center gap-1 text-xs font-semibold text-stone-700" title="连续完美不沾盖次数">
+        <span class="text-amber-500">✦</span>
+        <span id="streakCount" class="font-extrabold text-stone-900">0</span>
+      </div>
+
+      <!-- Sound Toggle -->
+      <button id="soundToggle" type="button" class="glass-panel hover:bg-white rounded-full p-2 text-stone-700 transition active:scale-95" aria-label="切换音效" title="开启/关闭音效">
+        <svg id="soundIconOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="soundIconOff" class="w-4 h-4 hidden text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+
+      <!-- Quick Reset -->
+      <button id="topResetBtn" type="button" class="glass-panel hover:bg-white rounded-full px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition active:scale-95">
+        换一杯
+      </button>
+    </div>
+  </header>
+
+  <!-- Progressive Difficulty Selector OR Belt Rush HUD + Dual Physics Gauges -->
+  <div class="w-full max-w-3xl mx-auto px-3 sm:px-5 mt-2 flex flex-col gap-2 z-10">
+    <!-- Free Mode Level Bar -->
+    <div id="flavorBar" class="flex items-center gap-1.5 flex-wrap">
+      <button type="button" data-flavor="coffee" class="level-btn active px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-800 text-white">Lv.1 冰美式·圆</button>
+      <button type="button" data-flavor="milk" class="level-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-white/80 text-stone-600 hover:bg-white">Lv.2 鲜牛奶·圆</button>
+      <button type="button" data-flavor="yogurt" class="level-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-white/80 text-stone-600 hover:bg-white">Lv.3 白桃酸奶·方盒</button>
+      <button type="button" data-flavor="greek" class="level-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-white/80 text-stone-600 hover:bg-white">Lv.4 老酸奶·方盒</button>
+      <button type="button" data-flavor="jelly" class="level-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-white/80 text-stone-600 hover:bg-white">Lv.5 果冻膜·椭圆</button>
+    </div>
+
+    <!-- Belt Rush HUD (shown only in 60s Belt mode) -->
+    <div id="beltHud" class="hidden glass-panel rounded-2xl px-3.5 py-2 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-semibold text-stone-500">倒计时</span>
+          <span id="beltTimer" class="text-base font-black text-stone-900 tabular-nums">60.0s</span>
+        </div>
+        <div class="h-4 w-px bg-stone-300/80"></div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-semibold text-stone-500">完成</span>
+          <span id="beltCups" class="text-sm font-extrabold text-emerald-700">0 杯</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-semibold text-stone-500">得分</span>
+          <span id="beltScore" class="text-sm font-extrabold text-amber-600">0</span>
+        </div>
+      </div>
+      <button id="beltRestartBtn" type="button" class="px-3 py-1 rounded-full bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition active:scale-95">
+        重新计时
+      </button>
+    </div>
+
+    <!-- Speed Sweet-Spot + Tension Gauges -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div class="glass-panel rounded-full px-3 py-1.5 flex items-center gap-2">
+        <span class="text-[11px] font-semibold text-stone-500 whitespace-nowrap">手速节奏</span>
+        <div class="relative flex-1 h-2.5 bg-stone-200/90 rounded-full overflow-hidden">
+          <div id="sweetZone" class="absolute top-0 bottom-0 bg-emerald-400/45 border-x border-emerald-500/50 rounded-sm" style="left: 14%; width: 56%;"></div>
+          <div id="speedNeedle" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-stone-800 shadow transition-all duration-75" style="left: 4%;"></div>
+        </div>
+        <span id="speedHint" class="text-[11px] font-semibold text-stone-500 whitespace-nowrap min-w-[46px] text-right">待机</span>
+      </div>
+
+      <div class="glass-panel rounded-full px-3 py-1.5 flex items-center gap-2">
+        <span class="text-[11px] font-semibold text-stone-500 whitespace-nowrap">铝箔张力</span>
+        <div class="flex-1 h-2.5 bg-stone-200/90 rounded-full overflow-hidden">
+          <div id="tensionFill" class="h-full w-0 bg-emerald-400 rounded-full transition-all duration-75"></div>
+        </div>
+        <span id="statusHint" class="text-[11px] font-semibold text-stone-500 whitespace-nowrap min-w-[46px] text-right">待撕</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Interactive Stage -->
+  <main class="relative flex-1 w-full max-w-3xl mx-auto flex items-center justify-center px-2 py-1.5 min-h-[340px]">
+    <div id="canvasContainer" class="relative w-full h-full min-h-[340px] sm:min-h-[415px] flex items-center justify-center">
+      <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+      <!-- Floating Live Tip Pill -->
+      <div id="liveTip" class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-stone-900/82 text-white text-xs font-semibold tracking-wide opacity-0 transition-opacity duration-200 whitespace-nowrap shadow-md">
+        遇到热封卡点！左右微晃或稳住突破
+      </div>
+
+      <!-- Achievement Unlock Toast -->
+      <div id="achToast" class="pointer-events-none absolute top-11 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-amber-500 text-white text-xs font-extrabold tracking-wide opacity-0 transition-all duration-300 whitespace-nowrap shadow-lg z-30">
+        🏆 解锁图鉴：强迫症封神！
+      </div>
+
+      <!-- Lick / Scrape Easter Egg Banner -->
+      <div id="scrapeBanner" class="hidden pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-amber-950/85 text-amber-100 text-xs font-semibold tracking-wide shadow-md whitespace-nowrap flex items-center gap-1.5">
+        <span>🥄</span>
+        <span id="scrapeText">在盖子背面滑动，把酸奶精华刮干净！</span>
+      </div>
+
+      <!-- Free Mode Result Overlay Card -->
+      <div id="resultModal" class="hidden absolute inset-0 flex items-center justify-center p-4 z-20 bg-stone-900/15 backdrop-blur-[2px] rounded-3xl">
+        <div class="glass-panel animate-pop w-full max-w-sm rounded-3xl p-5 sm:p-6 text-center shadow-2xl border border-white">
+          <div id="resultBadge" class="inline-flex items-center justify-center w-14 h-14 rounded-2xl text-2xl font-black mb-2 shadow-inner bg-amber-100 text-amber-600">
+            S+
+          </div>
+          <h2 id="resultTitle" class="text-xl font-extrabold text-stone-900">完美不沾盖！</h2>
+          <p id="resultDesc" class="text-xs sm:text-sm text-stone-600 mt-1 leading-relaxed">
+            光洁如镜，强迫症看了当场落泪。
+          </p>
+
+          <div class="grid grid-cols-3 gap-2 mt-4">
+            <div class="bg-stone-100/80 rounded-2xl p-2.5">
+              <div class="text-[11px] text-stone-500">洁净度</div>
+              <div id="metricClean" class="text-base font-extrabold text-stone-800 mt-0.5">99.4%</div>
+            </div>
+            <div class="bg-stone-100/80 rounded-2xl p-2.5">
+              <div class="text-[11px] text-stone-500">完整度</div>
+              <div id="metricIntact" class="text-base font-extrabold text-stone-800 mt-0.5">100%</div>
+            </div>
+            <div class="bg-stone-100/80 rounded-2xl p-2.5">
+              <div class="text-[11px] text-stone-500">节奏分</div>
+              <div id="metricSteady" class="text-base font-extrabold text-stone-800 mt-0.5">95%</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 mt-5">
+            <button id="inspectBtn" type="button" class="py-2.5 px-3 rounded-2xl bg-stone-200/85 hover:bg-stone-200 text-stone-700 font-semibold text-xs sm:text-sm transition active:scale-95">
+              看成果
+            </button>
+            <button id="nextCupBtn" type="button" class="flex-1 py-2.5 px-3 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs sm:text-sm border border-stone-300/70 transition active:scale-95">
+              再撕一杯
+            </button>
+            <button id="nextLevelBtn" type="button" class="flex-1 py-2.5 px-3 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs sm:text-sm shadow-md transition active:scale-95">
+              挑战下一关 →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 60s Belt Mode Summary Modal -->
+      <div id="beltSummaryModal" class="hidden absolute inset-0 flex items-center justify-center p-4 z-20 bg-stone-900/20 backdrop-blur-[2px] rounded-3xl">
+        <div class="glass-panel animate-pop w-full max-w-sm rounded-3xl p-5 sm:p-6 text-center shadow-2xl border border-white">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl text-2xl font-black mb-2 shadow-inner bg-amber-100 text-amber-600">
+            ⏱️
+          </div>
+          <h2 class="text-xl font-extrabold text-stone-900">60 秒传送带结算！</h2>
+          <p id="beltSummaryDesc" class="text-xs sm:text-sm text-stone-600 mt-1">手速与定力的双重考验！</p>
+
+          <div class="grid grid-cols-3 gap-2 mt-4">
+            <div class="bg-stone-100/80 rounded-2xl p-2.5">
+              <div class="text-[11px] text-stone-500">总得分</div>
+              <div id="beltFinalScore" class="text-base font-extrabold text-amber-600 mt-0.5">0</div>
+            </div>
+            <div class="bg-stone-100/80 rounded-2xl p-2.5">
+              <div class="text-[11px] text-stone-500">揭开杯数</div>
+              <div id="beltFinalCups" class="text-base font-extrabold text-emerald-700 mt-0.5">0</div>
+            </div>
+            <div class="bg-stone-100/80 rounded-2xl p-2.5">
+              <div class="text-[11px] text-stone-500">历史最高</div>
+              <div id="beltBestScore" class="text-base font-extrabold text-stone-800 mt-0.5">0</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 mt-5">
+            <button id="beltBackFreeBtn" type="button" class="flex-1 py-2.5 px-3 rounded-2xl bg-stone-200/80 hover:bg-stone-200 text-stone-700 font-semibold text-xs sm:text-sm transition active:scale-95">
+              回自由模式
+            </button>
+            <button id="beltPlayAgainBtn" type="button" class="flex-[1.3] py-2.5 px-4 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs sm:text-sm shadow-md transition active:scale-95">
+              再来 60 秒 →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Failure & Achievement Museum Modal -->
+      <div id="museumModal" class="hidden absolute inset-0 flex items-center justify-center p-3 z-30 bg-stone-900/25 backdrop-blur-sm rounded-3xl">
+        <div class="glass-panel animate-pop w-full max-w-lg max-h-[92%] overflow-y-auto rounded-3xl p-5 shadow-2xl border border-white">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-stone-900">🏆 翻车与神作图鉴</h2>
+              <p class="text-[11px] text-stone-500">收集各种完美手感与离谱撕盖名场面</p>
+            </div>
+            <button id="closeMuseumBtn" type="button" class="w-8 h-8 rounded-full bg-stone-200/80 hover:bg-stone-200 text-stone-700 font-bold text-sm flex items-center justify-center transition">
+              ✕
+            </button>
+          </div>
+          <div id="museumGrid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Inspect Mode Floating Action -->
+      <button id="inspectNextBtn" type="button" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 py-2.5 px-6 rounded-full bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm shadow-lg transition active:scale-95">
+        再来一杯 →
+      </button>
+    </div>
+  </main>
+
+  <!-- Bottom History / Shelf -->
+  <footer class="w-full max-w-3xl mx-auto px-3 pb-3 sm:px-5 sm:pb-4 z-10">
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs font-bold text-stone-700">战绩陈列架</span>
+        <span id="cupTotal" class="text-[11px] px-2 py-0.5 rounded-full bg-stone-200/80 text-stone-600 font-semibold">0 杯</span>
+      </div>
+      <div id="historyList" class="history-scroll flex items-center gap-2 overflow-x-auto py-0.5 flex-1 justify-end">
+        <span class="text-xs text-stone-400">支持圆杯、方盒、椭圆果冻，试试切换 60s 传送带模式！</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. Progressive 5-Tier Drink / Multi-Shape Configs
+      // ==========================================
+      const LEVEL_ORDER = ['coffee', 'milk', 'yogurt', 'greek', 'jelly'];
+
+      const LEVELS = {
+        coffee: {
+          id: 'coffee',
+          tier: 1,
+          shape: 'round',
+          shortLabel: 'Lv.1 冰美式·圆',
+          name: '冰美式',
+          en: 'ICED AMERICANO',
+          sub: 'Lv.1 圆杯 · 冰爽不挂壁',
+          tip: 'Lv.1 冰美式（圆杯）· 低黏度热身，可随时松手换气',
+          lidPrimary: '#92400e',
+          lidSecondary: '#451a03',
+          lidAccent: '#fde68a',
+          liquidType: 'coffee',
+          yogurtBase: '#5c2c16',
+          yogurtShadow: '#2b1207',
+          smearColor: '#6f371c',
+          btnBg: 'bg-amber-800',
+          brandGrad: 'from-amber-600 to-stone-800',
+          condensation: true,
+          sweetMin: 1.0,
+          sweetMax: 11.5,
+          stickiness: 0.12,
+          slowClingRate: 0.05,
+          pauseClingDelay: 4.0,
+          angleTolerance: 0.48,
+          tensionScale: 0.65,
+          snagCount: 0,
+          snagStrength: 0,
+          splashy: 0.35
+        },
+        milk: {
+          id: 'milk',
+          tier: 2,
+          shape: 'round',
+          shortLabel: 'Lv.2 鲜牛奶·圆',
+          name: '鲜牛奶',
+          en: 'FRESH MILK',
+          sub: 'Lv.2 圆杯 · 拉太猛会溅奶',
+          tip: 'Lv.2 鲜牛奶（圆杯）· 热封边变紧，注意 1 处轻微卡点与防溅',
+          lidPrimary: '#38bdf8',
+          lidSecondary: '#0284c7',
+          lidAccent: '#e0f2fe',
+          liquidType: 'milk',
+          yogurtBase: '#ffffff',
+          yogurtShadow: '#e9eef4',
+          smearColor: '#ffffff',
+          btnBg: 'bg-sky-500',
+          brandGrad: 'from-sky-400 to-blue-600',
+          condensation: true,
+          sweetMin: 1.6,
+          sweetMax: 9.8,
+          stickiness: 0.28,
+          slowClingRate: 0.18,
+          pauseClingDelay: 2.6,
+          angleTolerance: 0.40,
+          tensionScale: 0.85,
+          snagCount: 1,
+          snagStrength: 0.45,
+          splashy: 0.8
+        },
+        yogurt: {
+          id: 'yogurt',
+          tier: 3,
+          shape: 'square',
+          shortLabel: 'Lv.3 白桃酸奶·方盒',
+          name: '白桃酸奶',
+          en: 'SQUARE YOGURT',
+          sub: 'Lv.3 方盒 · 对角撕防回粘',
+          tip: 'Lv.3 白桃酸奶（方盒）· 对角线长，稳在绿色甜区防回粘',
+          lidPrimary: '#fb7185',
+          lidSecondary: '#e11d48',
+          lidAccent: '#ffe4e6',
+          liquidType: 'yogurt',
+          yogurtBase: '#fff6f6',
+          yogurtShadow: '#f5d9dd',
+          smearColor: '#fff5f5',
+          fleckColor: '#fda4af',
+          btnBg: 'bg-rose-500',
+          brandGrad: 'from-rose-400 to-pink-600',
+          condensation: false,
+          sweetMin: 2.4,
+          sweetMax: 8.2,
+          stickiness: 0.58,
+          slowClingRate: 0.62,
+          pauseClingDelay: 1.5,
+          angleTolerance: 0.34,
+          tensionScale: 1.05,
+          snagCount: 1,
+          snagStrength: 0.72,
+          splashy: 0.25
+        },
+        greek: {
+          id: 'greek',
+          tier: 4,
+          shape: 'square',
+          shortLabel: 'Lv.4 老酸奶·方盒',
+          name: '老酸奶',
+          en: 'ARTISAN CURD',
+          sub: 'Lv.4 方盒 · 厚奶皮 + 双卡点',
+          tip: 'Lv.4 浓稠老酸奶（方盒）· 停顿极易粘奶皮，左右微晃巧破卡点',
+          lidPrimary: '#d97706',
+          lidSecondary: '#92400e',
+          lidAccent: '#fef3c7',
+          liquidType: 'greek',
+          yogurtBase: '#fdf8eb',
+          yogurtShadow: '#eadec2',
+          smearColor: '#fcf6e4',
+          btnBg: 'bg-amber-600',
+          brandGrad: 'from-amber-400 to-amber-700',
+          condensation: false,
+          sweetMin: 3.1,
+          sweetMax: 7.4,
+          stickiness: 0.88,
+          slowClingRate: 0.95,
+          pauseClingDelay: 0.95,
+          angleTolerance: 0.28,
+          tensionScale: 1.25,
+          snagCount: 2,
+          snagStrength: 0.92,
+          splashy: 0.1
+        },
+        jelly: {
+          id: 'jelly',
+          tier: 5,
+          shape: 'oval',
+          shortLabel: 'Lv.5 果冻膜·椭圆',
+          name: '地狱果冻',
+          en: 'HELL JELLY SEAL',
+          sub: 'Lv.5 椭圆盒 · 极易斜撕成细条',
+          tip: 'Lv.5 地狱果冻膜（椭圆盒）· 顽固封口胶，偏一点就撕成细长条',
+          lidPrimary: '#a855f7',
+          lidSecondary: '#6b21a8',
+          lidAccent: '#f3e8ff',
+          liquidType: 'jelly',
+          yogurtBase: '#fde08d',
+          yogurtShadow: '#f59e0b',
+          smearColor: 'rgba(254, 215, 102, 0.82)',
+          btnBg: 'bg-purple-600',
+          brandGrad: 'from-purple-500 to-fuchsia-700',
+          condensation: true,
+          sweetMin: 2.8,
+          sweetMax: 6.8,
+          stickiness: 0.50,
+          slowClingRate: 0.55,
+          pauseClingDelay: 1.4,
+          angleTolerance: 0.22,
+          tensionScale: 1.55,
+          snagCount: 2,
+          snagStrength: 1.15,
+          splashy: 0.65,
+          stripTear: true
+        }
+      };
+
+      // 8 Collectible Museum Badges
+      const ACHIEVEMENTS = [
+        { id: 's_plus', icon: '✨', title: '强迫症封神', desc: '任意杯子达成 S+ 完美不沾盖', hint: '保持在绿色手速甜区直线揭开' },
+        { id: 'master_hand', icon: '🔪', title: '高难手术刀', desc: '在 Lv.4 老酸奶或 Lv.5 果冻拿下 S+', hint: '在高难度关卡实现 94%+ 洁净度' },
+        { id: 'lick_clean', icon: '🥄', title: '舔盖圆满', desc: '在刮盖彩蛋里把背面精华全部刮净', hint: '沾盖后点「刮盖子」全部刮干净' },
+        { id: 'mid_pause', icon: '😮‍💨', title: '佛系换气', desc: '撕到一半松手休息后再完整揭开', hint: '撕到一半松开鼠标，再捏住撕完' },
+        { id: 'strip_tear', icon: '🧵', title: '一撕成丝', desc: '在 Lv.5 果冻膜触发经典斜撕细条惨案', hint: '在 Lv.5 故意拉歪角度扯断' },
+        { id: 'rip_fail', icon: '💥', title: '大力出奇迹', desc: '手速太猛直接把铝箔盖扯成两半', hint: '让铝箔张力爆表触发撕裂' },
+        { id: 'full_smear', icon: '👅', title: '满盖精华', desc: '完整揭开但洁净度低于 65%', hint: '在酸奶关慢慢磨蹭让盖子挂满精华' },
+        { id: 'belt_master', icon: '🏭', title: '传送带狂人', desc: '60 秒传送带模式单局完整揭开 5 杯以上', hint: '切到 60s 传送带模式连续撕开 5 杯' }
+      ];
+
+      let unlockedMap = {};
+      let beltBestScore = 0;
+      try {
+        unlockedMap = JSON.parse(localStorage.getItem('yogurt_peel_ach') || '{}') || {};
+        beltBestScore = parseInt(localStorage.getItem('yogurt_peel_belt_best') || '0', 10) || 0;
+      } catch (_) {}
+
+      // ==========================================
+      // 2. Layered Procedural Web Audio Engine
+      // ==========================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.peelGain = null;
+          this.peelFilter = null;
+          this.peelSource = null;
+          this.isPeelPlaying = false;
+        }
+
+        init() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+        }
+
+        createNoiseBuffer(seconds = 2) {
+          const sampleRate = this.ctx.sampleRate;
+          const length = sampleRate * seconds;
+          const buffer = this.ctx.createBuffer(1, length, sampleRate);
+          const data = buffer.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < length; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.06 * white) / 1.06;
+            lastOut = data[i];
+            data[i] *= 2.8;
+          }
+          return buffer;
+        }
+
+        playSealPop(pitchMul = 1) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(185 * pitchMul, now);
+          osc.frequency.exponentialRampToValueAtTime(610 * pitchMul, now + 0.045);
+          osc.frequency.exponentialRampToValueAtTime(115 * pitchMul, now + 0.09);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.24, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.11);
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(0.2);
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2400 * pitchMul, now);
+          filter.Q.value = 1.4;
+
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.18, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(this.ctx.destination);
+          noise.start(now);
+          noise.stop(now + 0.09);
+        }
+
+        playIceClink() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          [2650, 3920].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.025;
+            osc.frequency.setValueAtTime(freq + Math.random() * 180, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.06, t + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.16);
+          });
+        }
+
+        playWetCling() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(260 + Math.random() * 130, now);
+          osc.frequency.exponentialRampToValueAtTime(510 + Math.random() * 150, now + 0.042);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.058, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.058);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        }
+
+        playWipeSwipe() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(0.14);
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(950, now);
+          filter.frequency.exponentialRampToValueAtTime(1750, now + 0.08);
+          filter.Q.value = 1.6;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+          noise.stop(now + 0.1);
+        }
+
+        playSpringRelease() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(0.15);
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1900, now);
+          filter.frequency.exponentialRampToValueAtTime(1100, now + 0.1);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+          noise.stop(now + 0.12);
+        }
+
+        startPeelLoop() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx || this.isPeelPlaying) return;
+
+          const source = this.ctx.createBufferSource();
+          source.buffer = this.createNoiseBuffer(2.5);
+          source.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1600;
+          filter.Q.value = 1.8;
+
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0.0001;
+
+          source.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          source.start();
+
+          this.peelSource = source;
+          this.peelFilter = filter;
+          this.peelGain = gain;
+          this.isPeelPlaying = true;
+        }
+
+        updatePeelSound(speed, tension, onSnag) {
+          if (!this.isPeelPlaying || !this.ctx || !this.peelGain) return;
+          const now = this.ctx.currentTime;
+          if (this.muted) {
+            this.peelGain.gain.setTargetAtTime(0.0001, now, 0.03);
+            return;
+          }
+          const clampedSpeed = Math.min(speed, 18);
+          const snagBoost = onSnag ? 0.08 : 0;
+          const targetVol = (clampedSpeed > 0.12 || onSnag)
+            ? Math.min(0.28, 0.025 + clampedSpeed * 0.02 + tension * 0.06 + snagBoost)
+            : 0.0001;
+          const targetFreq = 1200 + clampedSpeed * 170 + tension * 1500 + (onSnag ? 950 : 0);
+
+          this.peelGain.gain.setTargetAtTime(targetVol, now, 0.035);
+          this.peelFilter.frequency.setTargetAtTime(Math.min(5500, targetFreq), now, 0.04);
+        }
+
+        stopPeelLoop() {
+          if (!this.isPeelPlaying) return;
+          try {
+            if (this.peelGain && this.ctx) {
+              this.peelGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.02);
+            }
+            const src = this.peelSource;
+            setTimeout(() => {
+              try { if (src) src.stop(); } catch (_) {}
+            }, 80);
+          } catch (_) {}
+          this.peelSource = null;
+          this.peelFilter = null;
+          this.peelGain = null;
+          this.isPeelPlaying = false;
+        }
+
+        playRip() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(0.5);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(1800, now);
+          filter.frequency.exponentialRampToValueAtTime(4500, now + 0.18);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+          noise.stop(now + 0.3);
+
+          const osc = this.ctx.createOscillator();
+          const oGain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(155, now + 0.05);
+          osc.frequency.exponentialRampToValueAtTime(78, now + 0.32);
+          oGain.gain.setValueAtTime(0.08, now + 0.05);
+          oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.connect(oGain);
+          oGain.connect(this.ctx.destination);
+          osc.start(now + 0.05);
+          osc.stop(now + 0.35);
+        }
+
+        playSuccess(perfect) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = perfect ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.065;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(perfect ? 0.14 : 0.1, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.48);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // ==========================================
+      // 3. DOM Elements & App State
+      // ==========================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('canvasContainer');
+
+      const brandIcon = document.getElementById('brandIcon');
+      const levelSubtitle = document.getElementById('levelSubtitle');
+      const sweetZone = document.getElementById('sweetZone');
+      const speedNeedle = document.getElementById('speedNeedle');
+      const speedHint = document.getElementById('speedHint');
+      const tensionFill = document.getElementById('tensionFill');
+      const statusHint = document.getElementById('statusHint');
+      const liveTip = document.getElementById('liveTip');
+      const achToast = document.getElementById('achToast');
+      const scrapeBanner = document.getElementById('scrapeBanner');
+      const scrapeText = document.getElementById('scrapeText');
+      const streakCountEl = document.getElementById('streakCount');
+      const cupTotalEl = document.getElementById('cupTotal');
+      const historyListEl = document.getElementById('historyList');
+      const museumProgressEl = document.getElementById('museumProgress');
+
+      const modeFreeBtn = document.getElementById('modeFreeBtn');
+      const modeBeltBtn = document.getElementById('modeBeltBtn');
+      const beltHud = document.getElementById('beltHud');
+      const beltTimerEl = document.getElementById('beltTimer');
+      const beltCupsEl = document.getElementById('beltCups');
+      const beltScoreEl = document.getElementById('beltScore');
+      const beltRestartBtn = document.getElementById('beltRestartBtn');
+
+      const resultModal = document.getElementById('resultModal');
+      const resultBadge = document.getElementById('resultBadge');
+      const resultTitle = document.getElementById('resultTitle');
+      const resultDesc = document.getElementById('resultDesc');
+      const metricClean = document.getElementById('metricClean');
+      const metricIntact = document.getElementById('metricIntact');
+      const metricSteady = document.getElementById('metricSteady');
+
+      const beltSummaryModal = document.getElementById('beltSummaryModal');
+      const beltSummaryDesc = document.getElementById('beltSummaryDesc');
+      const beltFinalScore = document.getElementById('beltFinalScore');
+      const beltFinalCups = document.getElementById('beltFinalCups');
+      const beltBestScoreEl = document.getElementById('beltBestScore');
+      const beltBackFreeBtn = document.getElementById('beltBackFreeBtn');
+      const beltPlayAgainBtn = document.getElementById('beltPlayAgainBtn');
+
+      const museumBtn = document.getElementById('museumBtn');
+      const museumModal = document.getElementById('museumModal');
+      const closeMuseumBtn = document.getElementById('closeMuseumBtn');
+      const museumGrid = document.getElementById('museumGrid');
+
+      const soundToggle = document.getElementById('soundToggle');
+      const soundIconOn = document.getElementById('soundIconOn');
+      const soundIconOff = document.getElementById('soundIconOff');
+      const topResetBtn = document.getElementById('topResetBtn');
+      const nextCupBtn = document.getElementById('nextCupBtn');
+      const nextLevelBtn = document.getElementById('nextLevelBtn');
+      const inspectBtn = document.getElementById('inspectBtn');
+      const inspectNextBtn = document.getElementById('inspectNextBtn');
+      const flavorBar = document.getElementById('flavorBar');
+
+      let gameMode = 'free'; // 'free' | 'belt'
+      let currentFlavorKey = 'coffee';
+      let streak = 0;
+      let history = [];
+
+      try {
+        const savedStreak = parseInt(localStorage.getItem('yogurt_peel_streak') || '0', 10);
+        if (!isNaN(savedStreak) && savedStreak >= 0) streak = savedStreak;
+      } catch (_) {}
+      streakCountEl.textContent = String(streak);
+
+      const belt = {
+        active: false,
+        timeLeft: 60.0,
+        cupsDone: 0,
+        score: 0,
+        slideX: 0,      // cup horizontal slide animation offset
+        slideTargetX: 0,
+        trackOffset: 0,
+        transitionTimer: 0
+      };
+
+      const layout = {
+        w: 600,
+        h: 415,
+        cx: 300,
+        cy: 208,
+        cupR: 116,
+        innerR: 102,
+        tabAngle: Math.PI * 0.25,
+        tabX: 0,
+        tabY: 0
+      };
+
+      const state = {
+        phase: 'sealed',
+        inspectMode: false,
+        wiping: false,
+        grabbing: false,
+        usedMidPause: false,
+        sealStretch: 0,
+        peelProgress: 0,
+        targetProgress: 0,
+        maxPeelReached: 0,
+        grabAnchorProj: 0,
+        grabStartProgress: 0,
+        pullDirX: 0,
+        pullDirY: 0,
+        lastPullX: 0,
+        lastPullY: 0,
+        reflectedTabX: 0,
+        reflectedTabY: 0,
+        tension: 0,
+        speed: 0,
+        angleError: 0,
+        steadinessAccum: 0,
+        steadinessSamples: 0,
+        pauseTime: 0,
+        lastWetSoundTime: 0,
+        lastWipeSoundTime: 0,
+        sloshX: 0,
+        sloshY: 0,
+        sloshVx: 0,
+        sloshVy: 0,
+        rippleTime: 0,
+        camZoom: 1,
+        camZoomTarget: 1,
+        snags: [],
+        activeSnag: null,
+        smears: [],
+        initialSmearCount: 0,
+        wipedSmearCount: 0,
+        flecks: [],
+        bubbles: [],
+        iceCubes: [],
+        droplets: [],
+        ripProgress: 0,
+        ripIsStrip: false,
+        ripJagged: [],
+        particles: [],
+        time: 0,
+        tipTimer: 0,
+        achToastTimer: 0,
+        completeSlide: 0,
+        lastFold: { nx: 0.707, ny: 0.707, foldDist: 0, slideOffset: 0 }
+      };
+
+      const SPEED_MAX_DISPLAY = 14;
+
+      function unlockAchievement(id) {
+        const ach = ACHIEVEMENTS.find((a) => a.id === id);
+        if (!ach) return;
+        const isNew = !unlockedMap[id];
+        unlockedMap[id] = (unlockedMap[id] || 0) + 1;
+        try {
+          localStorage.setItem('yogurt_peel_ach', JSON.stringify(unlockedMap));
+        } catch (_) {}
+        updateMuseumBadge();
+
+        if (isNew) {
+          achToast.textContent = `🏆 解锁新图鉴：${ach.icon} ${ach.title}`;
+          achToast.style.opacity = '1';
+          achToast.style.transform = 'translate(-50%, 0)';
+          state.achToastTimer = 2.6;
+        }
+      }
+
+      function updateMuseumBadge() {
+        const count = ACHIEVEMENTS.filter((a) => unlockedMap[a.id]).length;
+        museumProgressEl.textContent = `${count}/${ACHIEVEMENTS.length}`;
+      }
+
+      function renderMuseumModal() {
+        museumGrid.innerHTML = ACHIEVEMENTS.map((a) => {
+          const unlocked = Boolean(unlockedMap[a.id]);
+          const times = unlockedMap[a.id] || 0;
+          if (unlocked) {
+            return `
+              <div class="rounded-2xl p-3 bg-white/90 border border-amber-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="text-xl">${a.icon}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">达成 ${times} 次</span>
+                </div>
+                <div class="mt-2">
+                  <div class="text-xs font-extrabold text-stone-900">${a.title}</div>
+                  <div class="text-[11px] text-stone-600 mt-0.5 leading-snug">${a.desc}</div>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="rounded-2xl p-3 bg-stone-100/75 border border-stone-200/80 flex flex-col justify-between opacity-75">
+              <div class="flex items-center justify-between">
+                <span class="text-xl grayscale opacity-40">🔒</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-stone-200 text-stone-500 font-semibold">未解锁</span>
+              </div>
+              <div class="mt-2">
+                <div class="text-xs font-bold text-stone-500">???</div>
+                <div class="text-[11px] text-stone-400 mt-0.5 leading-snug">${a.hint}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function showLiveTip(text, duration = 1.2) {
+        liveTip.textContent = text;
+        liveTip.style.opacity = '1';
+        state.tipTimer = duration;
+      }
+
+      function addLiquidImpulse(ix, iy) {
+        state.sloshVx += ix;
+        state.sloshVy += iy;
+        state.rippleTime = 1.0;
+      }
+
+      function updateTabGeometry() {
+        const lv = LEVELS[currentFlavorKey];
+        const shapeOut = lv.shape === 'square'
+          ? layout.cupR * 1.26
+          : lv.shape === 'oval'
+            ? layout.cupR * 1.18
+            : layout.cupR * 1.15;
+        layout.tabX = layout.cx + Math.cos(layout.tabAngle) * shapeOut;
+        layout.tabY = layout.cy + Math.sin(layout.tabAngle) * shapeOut;
+      }
+
+      function updateLevelUI() {
+        const lv = LEVELS[currentFlavorKey];
+        levelSubtitle.textContent = gameMode === 'belt'
+          ? `60s 传送带 · 当前：${lv.shortLabel}`
+          : lv.tip;
+        brandIcon.className = `w-9 h-9 rounded-2xl bg-gradient-to-br ${lv.brandGrad} flex items-center justify-center shadow-sm text-white font-extrabold text-sm tracking-tight transition-colors`;
+
+        const leftPct = Math.max(4, Math.min(80, (lv.sweetMin / SPEED_MAX_DISPLAY) * 100));
+        const widthPct = Math.max(14, Math.min(92 - leftPct, ((lv.sweetMax - lv.sweetMin) / SPEED_MAX_DISPLAY) * 100));
+        sweetZone.style.left = leftPct + '%';
+        sweetZone.style.width = widthPct + '%';
+
+        flavorBar.querySelectorAll('button[data-flavor]').forEach((b) => {
+          const fk = b.getAttribute('data-flavor');
+          const fl = LEVELS[fk];
+          b.classList.remove('active', 'text-white', fl.btnBg);
+          b.classList.add('bg-white/80', 'text-stone-600');
+          if (fk === currentFlavorKey) {
+            b.classList.remove('bg-white/80', 'text-stone-600');
+            b.classList.add('active', 'text-white', fl.btnBg);
+          }
+        });
+      }
+
+      function generateCupDetails() {
+        const lv = LEVELS[currentFlavorKey];
+        state.flecks = [];
+        state.bubbles = [];
+        state.iceCubes = [];
+        state.droplets = [];
+        state.snags = [];
+
+        for (let i = 0; i < 24; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * 0.84;
+          state.flecks.push({
+            nx: Math.cos(a) * r,
+            ny: Math.sin(a) * r,
+            size: 1.5 + Math.random() * 3.2,
+            rot: Math.random() * Math.PI
+          });
+        }
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 0.14 + Math.sqrt(Math.random()) * 0.7;
+          state.bubbles.push({
+            nx: Math.cos(a) * r,
+            ny: Math.sin(a) * r,
+            r: 1.5 + Math.random() * 3.0
+          });
+        }
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+          const r = 0.2 + Math.random() * 0.4;
+          state.iceCubes.push({
+            nx: Math.cos(a) * r,
+            ny: Math.sin(a) * r,
+            size: 0.17 + Math.random() * 0.08,
+            rot: Math.random() * Math.PI
+          });
+        }
+
+        if (lv.condensation) {
+          for (let i = 0; i < 16; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const onTable = i < 6;
+            const distMul = onTable ? (1.2 + Math.random() * 0.28) : (0.98 + Math.random() * 0.09);
+            state.droplets.push({
+              angle: a,
+              distMul,
+              r: onTable ? (2 + Math.random() * 3.2) : (1.5 + Math.random() * 2.3)
+            });
+          }
+        }
+
+        if (lv.snagCount === 1) {
+          state.snags.push({
+            pos: 0.34 + Math.random() * 0.34,
+            strength: lv.snagStrength,
+            charge: 0,
+            broken: false,
+            side: Math.random() > 0.5 ? 1 : -1
+          });
+        } else if (lv.snagCount >= 2) {
+          state.snags.push({
+            pos: 0.26 + Math.random() * 0.18,
+            strength: lv.snagStrength,
+            charge: 0,
+            broken: false,
+            side: 1
+          });
+          state.snags.push({
+            pos: 0.58 + Math.random() * 0.2,
+            strength: lv.snagStrength * 1.05,
+            charge: 0,
+            broken: false,
+            side: -1
+          });
+        }
+      }
+
+      function resetCup(slideIn = false) {
+        sound.stopPeelLoop();
+        state.phase = 'sealed';
+        state.inspectMode = false;
+        state.wiping = false;
+        state.grabbing = false;
+        state.usedMidPause = false;
+        state.sealStretch = 0;
+        state.peelProgress = 0;
+        state.targetProgress = 0;
+        state.maxPeelReached = 0;
+        state.tension = 0;
+        state.speed = 0;
+        state.angleError = 0;
+        state.steadinessAccum = 0;
+        state.steadinessSamples = 0;
+        state.pauseTime = 0;
+        state.sloshX = 0;
+        state.sloshY = 0;
+        state.sloshVx = 0;
+        state.sloshVy = 0;
+        state.rippleTime = 0;
+        state.camZoom = 1;
+        state.camZoomTarget = 1;
+        state.activeSnag = null;
+        state.smears = [];
+        state.initialSmearCount = 0;
+        state.wipedSmearCount = 0;
+        state.ripProgress = 0;
+        state.ripIsStrip = false;
+        state.ripJagged = [];
+        state.particles = [];
+        state.completeSlide = 0;
+        state.tipTimer = 0;
+
+        updateTabGeometry();
+        state.pullDirX = -Math.cos(layout.tabAngle);
+        state.pullDirY = -Math.sin(layout.tabAngle);
+        state.reflectedTabX = layout.tabX;
+        state.reflectedTabY = layout.tabY;
+
+        if (slideIn) {
+          belt.slideX = layout.w * 0.72;
+          belt.slideTargetX = 0;
+        } else {
+          belt.slideX = 0;
+          belt.slideTargetX = 0;
+        }
+
+        generateCupDetails();
+        updateLevelUI();
+
+        resultModal.classList.add('hidden');
+        inspectNextBtn.classList.add('hidden');
+        scrapeBanner.classList.add('hidden');
+        liveTip.style.opacity = '0';
+        canvas.classList.remove('grabbing', 'wiping');
+        updateTensionUI(0, '待撕');
+        updateSpeedUI(0, '待机');
+      }
+
+      function startBeltMode() {
+        gameMode = 'belt';
+        modeFreeBtn.classList.remove('active', 'bg-stone-900', 'text-white');
+        modeFreeBtn.classList.add('text-stone-600');
+        modeBeltBtn.classList.add('active', 'bg-stone-900', 'text-white');
+        modeBeltBtn.classList.remove('text-stone-600');
+
+        flavorBar.classList.add('hidden');
+        beltHud.classList.remove('hidden');
+        beltSummaryModal.classList.add('hidden');
+        resultModal.classList.add('hidden');
+
+        belt.active = true;
+        belt.timeLeft = 60.0;
+        belt.cupsDone = 0;
+        belt.score = 0;
+        belt.transitionTimer = 0;
+        updateBeltHudUI();
+
+        // Pick a friendly starter cup then randomize
+        currentFlavorKey = LEVEL_ORDER[Math.floor(Math.random() * 3)];
+        resetCup(true);
+      }
+
+      function switchToFreeMode() {
+        gameMode = 'free';
+        belt.active = false;
+        modeBeltBtn.classList.remove('active', 'bg-stone-900', 'text-white');
+        modeBeltBtn.classList.add('text-stone-600');
+        modeFreeBtn.classList.add('active', 'bg-stone-900', 'text-white');
+        modeFreeBtn.classList.remove('text-stone-600');
+
+        beltHud.classList.add('hidden');
+        beltSummaryModal.classList.add('hidden');
+        flavorBar.classList.remove('hidden');
+        resetCup(false);
+      }
+
+      function updateBeltHudUI() {
+        beltTimerEl.textContent = Math.max(0, belt.timeLeft).toFixed(1) + 's';
+        beltTimerEl.classList.toggle('text-rose-600', belt.timeLeft <= 10);
+        beltCupsEl.textContent = belt.cupsDone + ' 杯';
+        beltScoreEl.textContent = String(belt.score);
+      }
+
+      function finishBeltMode() {
+        belt.active = false;
+        sound.stopPeelLoop();
+        state.grabbing = false;
+        canvas.classList.remove('grabbing');
+
+        if (belt.score > beltBestScore) {
+          beltBestScore = belt.score;
+          try {
+            localStorage.setItem('yogurt_peel_belt_best', String(beltBestScore));
+          } catch (_) {}
+        }
+        if (belt.cupsDone >= 5) {
+          unlockAchievement('belt_master');
+        }
+
+        beltFinalScore.textContent = String(belt.score);
+        beltFinalCups.textContent = belt.cupsDone + ' 杯';
+        beltBestScoreEl.textContent = String(beltBestScore);
+        beltSummaryDesc.textContent = belt.cupsDone >= 6
+          ? '手速惊人！流水线质检员见了你都直呼内行。'
+          : belt.cupsDone >= 3
+            ? '节奏很稳！多拿 S+ 可以触发 +2 秒加时冲高分。'
+            : '刚热好身，再来一局试试边稳甜区边提速！';
+
+        beltSummaryModal.classList.remove('hidden');
+        sound.playSuccess(belt.cupsDone >= 4);
+      }
+
+      function updateTensionUI(t, label) {
+        const pct = Math.max(0, Math.min(100, Math.round(t * 100)));
+        tensionFill.style.width = pct + '%';
+        tensionFill.classList.remove('bg-emerald-400', 'bg-amber-400', 'bg-rose-500');
+        if (t < 0.48) tensionFill.classList.add('bg-emerald-400');
+        else if (t < 0.78) tensionFill.classList.add('bg-amber-400');
+        else tensionFill.classList.add('bg-rose-500');
+        if (label) statusHint.textContent = label;
+      }
+
+      function updateSpeedUI(speed, label) {
+        const lv = LEVELS[currentFlavorKey];
+        const pct = Math.max(3, Math.min(97, (speed / SPEED_MAX_DISPLAY) * 100));
+        speedNeedle.style.left = pct + '%';
+
+        speedNeedle.classList.remove('bg-stone-800', 'bg-emerald-600', 'bg-amber-500', 'bg-rose-600');
+        if (state.phase !== 'peeling' || !state.grabbing) {
+          speedNeedle.classList.add('bg-stone-800');
+        } else if (speed < lv.sweetMin) {
+          speedNeedle.classList.add('bg-amber-500');
+        } else if (speed > lv.sweetMax) {
+          speedNeedle.classList.add('bg-rose-600');
+        } else {
+          speedNeedle.classList.add('bg-emerald-600');
+        }
+        if (label) speedHint.textContent = label;
+      }
+
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, Math.floor(rect.width));
+        const h = Math.max(320, Math.floor(rect.height));
+
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        layout.w = w;
+        layout.h = h;
+        layout.cx = w * 0.5;
+        layout.cy = h * 0.51;
+        layout.cupR = Math.min(w * 0.31, h * 0.33, 124);
+        layout.innerR = layout.cupR * 0.88;
+        updateTabGeometry();
+
+        if (state.phase === 'sealed') {
+          state.reflectedTabX = layout.tabX;
+          state.reflectedTabY = layout.tabY;
+        }
+      }
+
+      // ==========================================
+      // 4. Interaction, Wiggle-Snag, & Wipe/Lick Mode
+      // ==========================================
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left - belt.slideX,
+          y: e.clientY - rect.top
+        };
+      }
+
+      function getIdealProj(x, y) {
+        const idealDirX = -Math.cos(layout.tabAngle);
+        const idealDirY = -Math.sin(layout.tabAngle);
+        return (x - layout.tabX) * idealDirX + (y - layout.tabY) * idealDirY;
+      }
+
+      function isNearTab(x, y) {
+        return Math.hypot(x - layout.tabX, y - layout.tabY) <= Math.max(52, layout.cupR * 0.46);
+      }
+
+      function isNearReflectedFlap(x, y) {
+        const dTip = Math.hypot(x - state.reflectedTabX, y - state.reflectedTabY);
+        const dCenter = Math.hypot(x - layout.cx, y - layout.cy);
+        return dTip <= Math.max(66, layout.cupR * 0.58) || dCenter <= layout.cupR * 1.15;
+      }
+
+      function wipeSmearsAt(screenX, screenY) {
+        if (!state.inspectMode || state.phase !== 'complete') return;
+        const lv = LEVELS[currentFlavorKey];
+        const { cx, cy, innerR } = layout;
+        const { nx, ny, foldDist, slideOffset } = state.lastFold;
+
+        const ux = screenX + nx * slideOffset;
+        const uy = screenY + ny * slideOffset;
+        const px = cx + nx * foldDist;
+        const py = cy + ny * foldDist;
+        const m11 = 1 - 2 * nx * nx;
+        const m12 = -2 * nx * ny;
+        const m21 = -2 * nx * ny;
+        const m22 = 1 - 2 * ny * ny;
+
+        const lidX = px + m11 * (ux - px) + m12 * (uy - py);
+        const lidY = py + m21 * (ux - px) + m22 * (uy - py);
+
+        let wipedAny = false;
+        for (const s of state.smears) {
+          if (s.wiped) continue;
+          const sx = cx + s.nx * innerR;
+          const sy = cy + s.ny * innerR;
+          const hitR = Math.max(22, s.rx * innerR * 1.45);
+          if (Math.hypot(lidX - sx, lidY - sy) <= hitR) {
+            s.wiped = true;
+            state.wipedSmearCount += 1;
+            wipedAny = true;
+
+            for (let k = 0; k < 4; k++) {
+              const a = Math.random() * Math.PI * 2;
+              state.particles.push({
+                x: screenX,
+                y: screenY,
+                vx: Math.cos(a) * (1.2 + Math.random() * 2),
+                vy: Math.sin(a) * (1.2 + Math.random() * 2) - 0.8,
+                size: 2.2 + Math.random() * 2.5,
+                life: 0.85,
+                color: lv.smearColor
+              });
+            }
+          }
+        }
+
+        if (wipedAny) {
+          if (state.time - state.lastWipeSoundTime > 0.09) {
+            state.lastWipeSoundTime = state.time;
+            sound.playWipeSwipe();
+          }
+          const remaining = state.initialSmearCount - state.wipedSmearCount;
+          if (remaining <= 0) {
+            scrapeText.textContent = '舔盖圆满！盖子光洁如新，一滴不剩 ✨';
+            unlockAchievement('lick_clean');
+            sound.playSuccess(true);
+            if (typeof window.confetti === 'function') {
+              window.confetti({
+                particleCount: 40,
+                spread: 55,
+                origin: { y: 0.52 },
+                colors: ['#fbbf24', '#34d399', '#ffffff']
+              });
+            }
+          } else {
+            scrapeText.textContent = `已刮净 ${state.wipedSmearCount} / ${state.initialSmearCount} 处精华，继续刮！`;
+          }
+        }
+      }
+
+      function onPointerDown(e) {
+        if (gameMode === 'belt' && !belt.active) return;
+        const pos = getPointerPos(e);
+
+        if (state.inspectMode && state.phase === 'complete') {
+          sound.init();
+          state.wiping = true;
+          wipeSmearsAt(pos.x, pos.y);
+          return;
+        }
+
+        if (state.phase === 'complete' || state.phase === 'ripped') return;
+        if (Math.abs(belt.slideX) > 35) return;
+
+        if (state.phase === 'sealed') {
+          if (isNearTab(pos.x, pos.y)) {
+            sound.init();
+            state.grabbing = true;
+            state.phase = 'popping';
+            state.lastPullX = pos.x;
+            state.lastPullY = pos.y;
+            state.grabAnchorProj = getIdealProj(pos.x, pos.y);
+            canvas.classList.add('grabbing');
+            if (canvas.setPointerCapture) {
+              try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+          }
+        } else if (state.phase === 'peeling') {
+          if (isNearReflectedFlap(pos.x, pos.y)) {
+            sound.init();
+            sound.startPeelLoop();
+            state.grabbing = true;
+            state.pauseTime = 0;
+            state.lastPullX = pos.x;
+            state.lastPullY = pos.y;
+            state.grabAnchorProj = getIdealProj(pos.x, pos.y);
+            state.grabStartProgress = state.peelProgress;
+            canvas.classList.add('grabbing');
+            if (canvas.setPointerCapture) {
+              try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+          }
+        }
+      }
+
+      function spawnSmearsAlongFold(progress, intensity, pullDirX, pullDirY, fromSlow = false) {
+        const dNorm = 1 - progress * 2;
+        const halfChord = Math.sqrt(Math.max(0, 1 - dNorm * dNorm));
+        if (halfChord < 0.08) return;
+
+        const perpX = -pullDirY;
+        const perpY = pullDirX;
+
+        const count = Math.random() < intensity ? (intensity > 0.7 ? 2 : 1) : 0;
+        for (let i = 0; i < count; i++) {
+          const along = (Math.random() * 2 - 1) * halfChord * 0.85;
+          const nx = -pullDirX * dNorm + perpX * along;
+          const ny = -pullDirY * dNorm + perpY * along;
+          if (Math.hypot(nx, ny) > 0.86) continue;
+
+          if (state.smears.length < 180) {
+            state.smears.push({
+              nx,
+              ny,
+              rx: (0.046 + Math.random() * 0.08) * (fromSlow ? 1.15 : 0.7 + intensity * 0.75),
+              ry: (0.032 + Math.random() * 0.055) * (fromSlow ? 1.15 : 0.7 + intensity * 0.75),
+              rot: Math.atan2(pullDirY, pullDirX) + (Math.random() - 0.5) * 0.65,
+              alpha: 0.76 + Math.random() * 0.22,
+              wiped: false
+            });
+          }
+        }
+        if (fromSlow && count > 0 && state.time - state.lastWetSoundTime > 0.22) {
+          state.lastWetSoundTime = state.time;
+          sound.playWetCling();
+        }
+      }
+
+      function spawnSplashDroplets(progress, lv) {
+        if (Math.random() > lv.splashy * 0.45) return;
+        const foldDist = layout.cupR * (1 - progress * 2);
+        const nx = Math.cos(layout.tabAngle);
+        const ny = Math.sin(layout.tabAngle);
+        const px = layout.cx + nx * foldDist + (Math.random() - 0.5) * layout.cupR * 0.7;
+        const py = layout.cy + ny * foldDist + (Math.random() - 0.5) * layout.cupR * 0.7;
+        const a = Math.random() * Math.PI * 2;
+        const spd = 1.6 + Math.random() * 3.2;
+        state.particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 1.2,
+          size: 2.2 + Math.random() * 2.5,
+          life: 1,
+          color: lv.smearColor
+        });
+      }
+
+      function queueNextBeltCup(wasRipped, cleanliness) {
+        if (wasRipped) {
+          belt.timeLeft = Math.max(0, belt.timeLeft - 3.0);
+          showLiveTip('撕破翻车！-3.0s', 0.9);
+        } else {
+          belt.cupsDone += 1;
+          if (cleanliness >= 94) {
+            belt.score += 150;
+            belt.timeLeft = Math.min(60, belt.timeLeft + 2.0);
+            showLiveTip('S+ 完美！+150 分 · +2.0s', 0.95);
+          } else if (cleanliness >= 82) {
+            belt.score += 100;
+            showLiveTip('A 级丝滑！+100 分', 0.85);
+          } else {
+            belt.score += 60;
+            showLiveTip('揭开过关！+60 分', 0.85);
+          }
+        }
+        updateBeltHudUI();
+
+        setTimeout(() => {
+          if (!belt.active) return;
+          belt.slideTargetX = -layout.w * 0.75;
+          setTimeout(() => {
+            if (!belt.active) return;
+            currentFlavorKey = LEVEL_ORDER[Math.floor(Math.random() * LEVEL_ORDER.length)];
+            resetCup(true);
+          }, 260);
+        }, 420);
+      }
+
+      function triggerRip(pullDirX, pullDirY) {
+        const lv = LEVELS[currentFlavorKey];
+        sound.stopPeelLoop();
+        sound.playRip();
+        addLiquidImpulse(-pullDirX * 10, -pullDirY * 10);
+        state.phase = 'ripped';
+        state.grabbing = false;
+        state.activeSnag = null;
+        state.ripProgress = state.peelProgress;
+        state.ripIsStrip = Boolean(lv.stripTear && state.angleError > 0.16);
+        canvas.classList.remove('grabbing');
+
+        unlockAchievement('rip_fail');
+        if (state.ripIsStrip) unlockAchievement('strip_tear');
+
+        state.ripJagged = [];
+        const steps = 16;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const jitter = (i === 0 || i === steps) ? 0 : (Math.random() - 0.5) * (state.ripIsStrip ? 0.22 : 0.15);
+          state.ripJagged.push({ t, offset: jitter });
+        }
+
+        for (let i = 0; i < 18; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 1.5 + Math.random() * 4;
+          state.particles.push({
+            x: layout.cx + (Math.random() - 0.5) * layout.cupR,
+            y: layout.cy + (Math.random() - 0.5) * layout.cupR,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd - 1,
+            size: 2 + Math.random() * 3,
+            life: 1,
+            color: i % 2 === 0 ? '#e5e7eb' : lv.lidPrimary
+          });
+        }
+
+        updateTensionUI(1, '撕破了!');
+        updateSpeedUI(0, '翻车');
+        streak = 0;
+        saveStreak();
+
+        if (gameMode === 'belt' && belt.active) {
+          recordHistory(lv, '翻车', 0, true);
+          queueNextBeltCup(true, 0);
+        } else {
+          setTimeout(() => showResult(true), 520);
+        }
+      }
+
+      function triggerComplete() {
+        const lv = LEVELS[currentFlavorKey];
+        sound.stopPeelLoop();
+        sound.playSealPop(1.38);
+        if (lv.liquidType === 'coffee') sound.playIceClink();
+        addLiquidImpulse(state.pullDirX * 7, state.pullDirY * 7);
+
+        state.camZoom = 1.055;
+        state.camZoomTarget = 1.0;
+
+        state.phase = 'complete';
+        state.grabbing = false;
+        state.activeSnag = null;
+        state.peelProgress = 1;
+        state.targetProgress = 1;
+        state.initialSmearCount = state.smears.length;
+        state.wipedSmearCount = 0;
+        canvas.classList.remove('grabbing');
+        updateTensionUI(0.08, '已揭开');
+        updateSpeedUI(0, '完成');
+
+        const cleanliness = computeCleanliness();
+        const isPerfect = cleanliness >= 94;
+        setTimeout(() => sound.playSuccess(isPerfect), 90);
+
+        if (isPerfect) {
+          streak += 1;
+          saveStreak();
+          unlockAchievement('s_plus');
+          if (lv.tier >= 4) unlockAchievement('master_hand');
+          if (typeof window.confetti === 'function') {
+            window.confetti({
+              particleCount: gameMode === 'belt' ? 35 : 65,
+              spread: 68,
+              origin: { y: 0.58 },
+              colors: ['#38bdf8', '#fbbf24', '#fb7185', '#34d399', '#a855f7']
+            });
+          }
+        } else {
+          streak = 0;
+          saveStreak();
+          if (cleanliness < 65) unlockAchievement('full_smear');
+        }
+
+        if (state.usedMidPause) {
+          unlockAchievement('mid_pause');
+        }
+
+        if (gameMode === 'belt' && belt.active) {
+          const grade = isPerfect ? 'S+' : cleanliness >= 82 ? 'A' : 'B';
+          recordHistory(lv, grade, cleanliness, false);
+          queueNextBeltCup(false, cleanliness);
+        } else {
+          setTimeout(() => showResult(false), 520);
+        }
+      }
+
+      function saveStreak() {
+        streakCountEl.textContent = String(streak);
+        try {
+          localStorage.setItem('yogurt_peel_streak', String(streak));
+        } catch (_) {}
+      }
+
+      function computeCleanliness() {
+        let area = 0;
+        for (const s of state.smears) {
+          area += s.rx * s.ry;
+        }
+        const ratio = Math.min(1, area / 0.34);
+        return Math.max(12, Math.round((1 - ratio) * 1000) / 10);
+      }
+
+      function recordHistory(lv, grade, clean, isRipped) {
+        history.unshift({
+          level: `Lv.${lv.tier}`,
+          name: lv.name,
+          grade,
+          clean: clean.toFixed(0) + '%',
+          isRipped
+        });
+        if (history.length > 16) history.pop();
+        renderHistory();
+      }
+
+      function showResult(isRipped) {
+        const lv = LEVELS[currentFlavorKey];
+        const clean = isRipped ? Math.max(18, computeCleanliness() - 12) : computeCleanliness();
+        const intact = isRipped ? Math.max(10, Math.round(state.ripProgress * 100)) : 100;
+        const steady = state.steadinessSamples > 0
+          ? Math.max(22, Math.min(100, Math.round((state.steadinessAccum / state.steadinessSamples) * 100)))
+          : 80;
+
+        let grade = 'B';
+        let title = '舔盖党狂喜';
+        let desc = '完整揭开了，但手速偏慢或发抖，盖子背面挂了不少精华。';
+        let badgeStyle = 'bg-sky-100 text-sky-700';
+
+        if (isRipped) {
+          grade = '翻车';
+          title = state.ripIsStrip ? '撕成一条细丝！' : '铝箔彻底撕裂！';
+          desc = state.ripIsStrip
+            ? '经典的果冻崩溃瞬间——只撕开一条缝，剩下的死死粘在杯口。'
+            : '拉得太急、角度拉歪，或者突破卡点后没及时收力！';
+          badgeStyle = 'bg-rose-100 text-rose-600';
+        } else if (clean >= 94 && steady >= 76) {
+          grade = 'S+';
+          title = `${lv.name} · 完美不沾盖！`;
+          desc = lv.tier >= 4
+            ? '高难关卡都能稳在黄金甜区，过卡点丝滑如手术刀，强迫症封神！'
+            : '银色背面光洁如镜，节奏稳得离谱，强迫症看了极度舒适。';
+          badgeStyle = 'bg-amber-100 text-amber-600';
+        } else if (clean >= 82) {
+          grade = 'A';
+          title = '丝滑通关';
+          desc = '手感很稳，边缘利落，背面只带起极少一点点残留。';
+          badgeStyle = 'bg-emerald-100 text-emerald-700';
+        } else if (clean >= 60) {
+          grade = 'B';
+          title = '微微挂壁';
+          desc = '揭得挺完整，但在低速区磨蹭或停顿太久，盖子上沾了一层。点“刮盖子”可以顺手刮干净！';
+          badgeStyle = 'bg-sky-100 text-sky-700';
+        } else {
+          grade = 'B-';
+          title = '满盖精华';
+          desc = '好消息是没撕破，坏消息是一半精华都粘在铝箔盖上了。点“刮盖子”享受二次解压！';
+          badgeStyle = 'bg-purple-100 text-purple-700';
+        }
+
+        resultBadge.className = 'inline-flex items-center justify-center w-14 h-14 rounded-2xl text-xl font-black mb-2 shadow-inner ' + badgeStyle;
+        resultBadge.textContent = grade;
+        resultTitle.textContent = title;
+        resultDesc.textContent = desc;
+        metricClean.textContent = clean.toFixed(1) + '%';
+        metricIntact.textContent = intact + '%';
+        metricSteady.textContent = steady + '%';
+
+        inspectBtn.textContent = (!isRipped && state.smears.length > 0) ? '刮盖子 🥄' : '看成果';
+
+        const curIdx = LEVEL_ORDER.indexOf(currentFlavorKey);
+        if (curIdx >= 0 && curIdx < LEVEL_ORDER.length - 1) {
+          const nextKey = LEVEL_ORDER[curIdx + 1];
+          nextLevelBtn.textContent = `下一关：${LEVELS[nextKey].name} →`;
+          nextLevelBtn.classList.remove('hidden');
+        } else {
+          nextLevelBtn.classList.add('hidden');
+        }
+
+        recordHistory(lv, grade, clean, isRipped);
+        resultModal.classList.remove('hidden');
+      }
+
+      function renderHistory() {
+        cupTotalEl.textContent = history.length + ' 杯';
+        if (history.length === 0) {
+          historyListEl.innerHTML = '<span class="text-xs text-stone-400">支持圆杯、方盒、椭圆果冻，试试切换 60s 传送带模式！</span>';
+          return;
+        }
+        historyListEl.innerHTML = history.map((item) => {
+          const pillColor = item.isRipped
+            ? 'bg-rose-100 text-rose-700 border-rose-200'
+            : item.grade === 'S+'
+              ? 'bg-amber-100 text-amber-800 border-amber-200'
+              : item.grade === 'A'
+                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                : 'bg-sky-100 text-sky-800 border-sky-200';
+          return `
+            <div class="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold ${pillColor}">
+              <span class="opacity-65">${item.level}</span>
+              <span>${item.grade}</span>
+              <span class="opacity-75 font-medium">${item.isRipped ? '撕裂' : item.clean}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function onPointerMove(e) {
+        const pos = getPointerPos(e);
+
+        if (state.inspectMode && state.wiping) {
+          wipeSmearsAt(pos.x, pos.y);
+          return;
+        }
+
+        if (!state.grabbing) return;
+        if (state.phase !== 'popping' && state.phase !== 'peeling') return;
+
+        const lv = LEVELS[currentFlavorKey];
+        const dxStep = pos.x - state.lastPullX;
+        const dyStep = pos.y - state.lastPullY;
+        const stepDist = Math.hypot(dxStep, dyStep);
+        state.lastPullX = pos.x;
+        state.lastPullY = pos.y;
+
+        const idealDirX = -Math.cos(layout.tabAngle);
+        const idealDirY = -Math.sin(layout.tabAngle);
+        const perpDirX = -idealDirY;
+        const perpDirY = idealDirX;
+
+        const curProj = getIdealProj(pos.x, pos.y);
+        const deltaProj = curProj - state.grabAnchorProj;
+
+        if (state.phase === 'popping') {
+          const popThreshold = Math.max(22, layout.cupR * (0.19 + lv.tier * 0.015));
+          state.sealStretch = Math.max(0, Math.min(1, deltaProj / popThreshold));
+          updateTensionUI(state.sealStretch * 0.35, '破膜中...');
+
+          if (deltaProj >= popThreshold) {
+            state.phase = 'peeling';
+            sound.playSealPop(1.15 - lv.tier * 0.06);
+            if (lv.liquidType === 'coffee') sound.playIceClink();
+            addLiquidImpulse(idealDirX * 6, idealDirY * 6);
+            sound.startPeelLoop();
+            state.peelProgress = 0.04;
+            state.targetProgress = 0.04;
+            state.maxPeelReached = 0.04;
+            state.grabAnchorProj = curProj;
+            state.grabStartProgress = 0.04;
+            updateTensionUI(0.18, '稳住节奏');
+          }
+          return;
+        }
+
+        // Phase === 'peeling'
+        const totalPeelSpan = layout.cupR * (lv.shape === 'square' ? 2.35 : 2.15);
+        let desiredProgress = state.grabStartProgress + deltaProj / totalPeelSpan;
+        desiredProgress = Math.max(0.03, Math.min(1.05, desiredProgress));
+
+        if (stepDist > 1.8) {
+          const rawDirX = dxStep / stepDist;
+          const rawDirY = dyStep / stepDist;
+          state.pullDirX = state.pullDirX * 0.72 + rawDirX * 0.28;
+          state.pullDirY = state.pullDirY * 0.72 + rawDirY * 0.28;
+          const dLen = Math.hypot(state.pullDirX, state.pullDirY) || 1;
+          state.pullDirX /= dLen;
+          state.pullDirY /= dLen;
+
+          if (stepDist > 5) {
+            addLiquidImpulse(dxStep * 0.14, dyStep * 0.14);
+          }
+        }
+
+        const dot = Math.max(-1, Math.min(1, state.pullDirX * idealDirX + state.pullDirY * idealDirY));
+        const angleErr = Math.acos(dot);
+        state.angleError = angleErr;
+
+        state.speed = state.speed * 0.68 + stepDist * 0.32;
+
+        // Snag check with wiggle-to-loosen
+        let onSnag = false;
+        let hitSnag = null;
+        for (const sn of state.snags) {
+          if (!sn.broken && desiredProgress >= sn.pos && state.peelProgress <= sn.pos + 0.04) {
+            hitSnag = sn;
+            break;
+          }
+        }
+
+        if (hitSnag) {
+          onSnag = true;
+          state.activeSnag = hitSnag;
+          const pushExcess = Math.max(0, desiredProgress - hitSnag.pos);
+          desiredProgress = hitSnag.pos + Math.min(0.018, pushExcess * 0.15);
+
+          const wiggleMag = Math.abs(dxStep * perpDirX + dyStep * perpDirY);
+          const forwardMag = Math.max(0, dxStep * idealDirX + dyStep * idealDirY);
+
+          hitSnag.charge += (wiggleMag * 0.028 + forwardMag * 0.015 + pushExcess * 0.45) / hitSnag.strength;
+          state.tension = Math.min(1, state.tension + forwardMag * 0.011 * lv.tensionScale);
+
+          if (state.tipTimer <= 0) {
+            showLiveTip('遇卡点！左右微晃松开，或稳住突破', 1.1);
+          }
+
+          if (hitSnag.charge >= 1.0) {
+            hitSnag.broken = true;
+            state.activeSnag = null;
+            sound.playSealPop(1.34);
+            addLiquidImpulse(idealDirX * 7.5, idealDirY * 7.5);
+            showLiveTip('卡点松开！立刻稳住甜区节奏', 1.0);
+            state.grabAnchorProj = curProj;
+            state.grabStartProgress = hitSnag.pos + 0.035;
+            desiredProgress = state.grabStartProgress;
+          }
+        } else {
+          state.activeSnag = null;
+        }
+
+        const prevMax = state.maxPeelReached;
+        state.targetProgress = Math.max(state.peelProgress, desiredProgress);
+        state.peelProgress = state.targetProgress;
+        if (state.peelProgress > state.maxPeelReached) {
+          state.maxPeelReached = state.peelProgress;
+        }
+
+        state.camZoomTarget = state.peelProgress > 0.88 ? 1.025 : 1.0;
+
+        const forwardDelta = Math.max(0, state.maxPeelReached - prevMax);
+        const tooFast = Math.max(0, (state.speed - lv.sweetMax) / 7.5);
+        const tooSlow = (forwardDelta > 0.0002 && state.speed < lv.sweetMin)
+          ? Math.min(1, (lv.sweetMin - state.speed) / Math.max(1, lv.sweetMin))
+          : 0;
+        const angleStress = Math.max(0, (angleErr - lv.angleTolerance) / 0.55);
+
+        if (forwardDelta > 0.0003) {
+          const stressAdd = (tooFast * 0.52 + angleStress * 0.78) * lv.tensionScale * (0.14 + forwardDelta * 4.4);
+          state.tension = Math.min(1, Math.max(0, state.tension + stressAdd - 0.02));
+
+          const stepScore = Math.max(0, 1 - tooFast * 0.55 - tooSlow * 0.45 - angleStress * 0.75);
+          state.steadinessAccum += stepScore;
+          state.steadinessSamples += 1;
+
+          const fastSmear = (tooFast * 0.65 + angleStress * 0.8 + state.tension * 0.25) * lv.stickiness;
+          if (fastSmear > 0.14) {
+            spawnSmearsAlongFold(state.peelProgress, fastSmear, state.pullDirX, state.pullDirY, false);
+          }
+          if (tooFast > 0.25) {
+            spawnSplashDroplets(state.peelProgress, lv);
+          }
+
+          if (tooSlow > 0.18 && lv.slowClingRate > 0.1) {
+            const slowIntensity = tooSlow * lv.slowClingRate * 0.52;
+            spawnSmearsAlongFold(state.peelProgress, slowIntensity, state.pullDirX, state.pullDirY, true);
+            if (state.tipTimer <= 0 && lv.tier >= 3) {
+              showLiveTip('太慢了！酸奶开始回粘盖子', 0.95);
+            }
+          }
+
+          if (state.tension > 0.74) {
+            showLiveTip(angleErr > lv.angleTolerance ? '拉歪了！铝箔要扯断了' : '太快了！快收一点力', 0.9);
+          }
+        } else {
+          state.tension = Math.max(0, state.tension - 0.012);
+        }
+
+        sound.updatePeelSound(state.speed, state.tension, onSnag);
+
+        const tLabel = onSnag ? '卡点!' : state.tension > 0.75 ? '危险!' : state.tension > 0.45 ? '偏紧' : '安全';
+        const sLabel = onSnag
+          ? '微晃松开'
+          : state.speed < lv.sweetMin
+            ? '太慢·粘'
+            : state.speed > lv.sweetMax
+              ? '太快·险'
+              : '黄金节奏';
+        updateTensionUI(state.tension, tLabel);
+        updateSpeedUI(state.speed, sLabel);
+
+        if (state.tension >= 0.98 && state.peelProgress > 0.12 && state.peelProgress < 0.93) {
+          triggerRip(state.pullDirX, state.pullDirY);
+          return;
+        }
+
+        if (state.peelProgress >= 0.985) {
+          triggerComplete();
+        }
+      }
+
+      function onPointerUp() {
+        if (state.wiping) {
+          state.wiping = false;
+          return;
+        }
+        if (!state.grabbing) return;
+        state.grabbing = false;
+        state.activeSnag = null;
+        canvas.classList.remove('grabbing');
+        sound.stopPeelLoop();
+
+        if (state.phase === 'popping') {
+          state.phase = 'sealed';
+          state.sealStretch = 0;
+          updateTensionUI(0, '待撕');
+          updateSpeedUI(0, '待机');
+        } else if (state.phase === 'peeling') {
+          if (state.peelProgress > 0.18 && state.peelProgress < 0.85) {
+            state.usedMidPause = true;
+          }
+          state.targetProgress = Math.max(0.05, state.peelProgress - 0.045);
+          state.pauseTime = 0;
+          state.speed = 0;
+          state.camZoomTarget = 1.0;
+          sound.playSpringRelease();
+          updateSpeedUI(0, '已暂停');
+          updateTensionUI(state.tension * 0.4, '歇一歇');
+        }
+      }
+
+      // ==========================================
+      // 5. Multi-Shape Path Builders & Macro Rendering
+      // ==========================================
+      function traceShapePath(c, cx, cy, r, shape) {
+        c.beginPath();
+        if (shape === 'square') {
+          const half = r * 0.94;
+          c.roundRect(cx - half, cy - half, half * 2, half * 2, r * 0.28);
+        } else if (shape === 'oval') {
+          c.ellipse(cx, cy, r * 1.15, r * 0.86, 0, 0, Math.PI * 2);
+        } else {
+          c.arc(cx, cy, r, 0, Math.PI * 2);
+        }
+        c.closePath();
+      }
+
+      function traceLidPath(c, cx, cy, r, tabAngle, stretchPx = 0, shape = 'round') {
+        if (shape === 'square') {
+          // Rounded square lid with protruding corner peel tab at bottom-right
+          const half = r * 0.94;
+          const cr = r * 0.28;
+          const tabTipX = cx + half + r * 0.13 + stretchPx * 0.7;
+          const tabTipY = cy + half + r * 0.13 + stretchPx * 0.7;
+
+          c.beginPath();
+          c.moveTo(cx - half + cr, cy - half);
+          c.lineTo(cx + half - cr, cy - half);
+          c.quadraticCurveTo(cx + half, cy - half, cx + half, cy - half + cr);
+          c.lineTo(cx + half, cy + half - cr * 1.1);
+          // Bottom-right pull ear
+          c.quadraticCurveTo(cx + half + r * 0.15 + stretchPx * 0.5, cy + half - r * 0.02, tabTipX, tabTipY);
+          c.quadraticCurveTo(cx + half - r * 0.02, cy + half + r * 0.15 + stretchPx * 0.5, cx + half - cr * 1.1, cy + half);
+          c.lineTo(cx - half + cr, cy + half);
+          c.quadraticCurveTo(cx - half, cy + half, cx - half, cy + half - cr);
+          c.lineTo(cx - half, cy - half + cr);
+          c.quadraticCurveTo(cx - half, cy - half, cx - half + cr, cy - half);
+          c.closePath();
+          return;
+        }
+
+        if (shape === 'oval') {
+          // Oval lid + pull ear at bottom-right
+          const rx = r * 1.15;
+          const ry = r * 0.86;
+          const tabOutX = cx + Math.cos(tabAngle) * (rx + r * 0.22 + stretchPx);
+          const tabOutY = cy + Math.sin(tabAngle) * (ry + r * 0.22 + stretchPx);
+          const a1 = tabAngle - 0.28;
+          const a2 = tabAngle + 0.28;
+          c.beginPath();
+          c.ellipse(cx, cy, rx, ry, 0, a2, a1 + Math.PI * 2, false);
+          c.quadraticCurveTo(tabOutX + 4, tabOutY - 4, tabOutX, tabOutY);
+          c.quadraticCurveTo(tabOutX - 4, tabOutY + 4, cx + Math.cos(a2) * rx, cy + Math.sin(a2) * ry);
+          c.closePath();
+          return;
+        }
+
+        // Default round lid + pull ear
+        const tabHalfAngle = 0.24;
+        const tabOut = r + r * 0.17 + stretchPx;
+        const a1 = tabAngle - tabHalfAngle;
+        const a2 = tabAngle + tabHalfAngle;
+
+        c.beginPath();
+        c.arc(cx, cy, r, a2, a1 + Math.PI * 2, false);
+        const cpAngle1 = tabAngle - tabHalfAngle * 0.55;
+        const cpAngle2 = tabAngle + tabHalfAngle * 0.55;
+        const tipX = cx + Math.cos(tabAngle) * tabOut;
+        const tipY = cy + Math.sin(tabAngle) * tabOut;
+
+        c.quadraticCurveTo(
+          cx + Math.cos(cpAngle1) * (tabOut + 2),
+          cy + Math.sin(cpAngle1) * (tabOut + 2),
+          tipX,
+          tipY
+        );
+        c.quadraticCurveTo(
+          cx + Math.cos(cpAngle2) * (tabOut + 2),
+          cy + Math.sin(cpAngle2) * (tabOut + 2),
+          cx + Math.cos(a2) * r,
+          cy + Math.sin(a2) * r
+        );
+        c.closePath();
+      }
+
+      function drawTableAtmosphere() {
+        const { w, h, cy, cupR } = layout;
+
+        // Sunlit diagonal shafts
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, 'rgba(255, 250, 235, 0.75)');
+        grad.addColorStop(0.42, 'rgba(255, 250, 235, 0.0)');
+        grad.addColorStop(0.68, 'rgba(255, 248, 232, 0.45)');
+        grad.addColorStop(1, 'rgba(180, 155, 130, 0.18)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+
+        // Conveyor Belt Track in 60s Belt Mode!
+        if (gameMode === 'belt') {
+          const bandH = cupR * 2.55;
+          const topY = cy - bandH / 2;
+
+          ctx.save();
+          // Belt metallic rails
+          ctx.fillStyle = 'rgba(72, 64, 58, 0.11)';
+          ctx.fillRect(0, topY, w, bandH);
+          ctx.fillStyle = 'rgba(65, 58, 52, 0.22)';
+          ctx.fillRect(0, topY, w, 5);
+          ctx.fillRect(0, topY + bandH - 5, w, 5);
+
+          // Animated belt slats
+          ctx.strokeStyle = 'rgba(80, 70, 60, 0.12)';
+          ctx.lineWidth = 2;
+          const spacing = 46;
+          const offset = ((belt.trackOffset % spacing) + spacing) % spacing;
+          for (let x = -offset; x < w + spacing; x += spacing) {
+            ctx.beginPath();
+            ctx.moveTo(x, topY + 6);
+            ctx.lineTo(x, topY + bandH - 6);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawWaterDroplets() {
+        const { cx, cy, cupR } = layout;
+        for (const d of state.droplets) {
+          const x = cx + Math.cos(d.angle) * (cupR * d.distMul);
+          const y = cy + Math.sin(d.angle) * (cupR * d.distMul);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x + 1, y + 1.5, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(70, 58, 45, 0.16)';
+          ctx.fill();
+
+          const g = ctx.createRadialGradient(x - d.r * 0.3, y - d.r * 0.3, d.r * 0.1, x, y, d.r);
+          g.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+          g.addColorStop(0.55, 'rgba(225, 240, 252, 0.48)');
+          g.addColorStop(1, 'rgba(155, 185, 210, 0.35)');
+          ctx.beginPath();
+          ctx.arc(x, y, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawCupBase(lv) {
+        const { cx, cy, cupR, innerR } = layout;
+        const shape = lv.shape;
+        const sx = state.sloshX;
+        const sy = state.sloshY;
+
+        // Soft ambient drop shadow
+        ctx.save();
+        traceShapePath(ctx, cx + 8, cy + 14, cupR + 10, shape);
+        ctx.fillStyle = 'rgba(72, 54, 38, 0.17)';
+        ctx.filter = 'blur(16px)';
+        ctx.fill();
+        ctx.restore();
+
+        // Outer plastic cup flange
+        ctx.save();
+        const rimGrad = ctx.createLinearGradient(cx - cupR, cy - cupR, cx + cupR, cy + cupR);
+        rimGrad.addColorStop(0, '#ffffff');
+        rimGrad.addColorStop(0.5, '#f6f2eb');
+        rimGrad.addColorStop(1, '#dcd4c8');
+        traceShapePath(ctx, cx, cy, cupR + 6, shape);
+        ctx.fillStyle = rimGrad;
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(175, 162, 148, 0.45)';
+        ctx.stroke();
+
+        // Heat-seal embossed crimp texture
+        ctx.save();
+        ctx.strokeStyle = 'rgba(165, 152, 138, 0.22)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([2, 3]);
+        traceShapePath(ctx, cx, cy, cupR - 3, shape);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Inner recessed wall
+        const innerWallGrad = ctx.createRadialGradient(cx - 8, cy - 8, innerR * 0.78, cx, cy, cupR);
+        innerWallGrad.addColorStop(0, '#e6e0d8');
+        innerWallGrad.addColorStop(1, '#ffffff');
+        traceShapePath(ctx, cx, cy, cupR - 1, shape);
+        ctx.fillStyle = innerWallGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // Liquid interior clipped to cup shape
+        ctx.save();
+        traceShapePath(ctx, cx, cy, innerR, shape);
+        ctx.clip();
+
+        if (lv.liquidType === 'coffee') {
+          const g = ctx.createRadialGradient(cx - innerR * 0.2 + sx * 0.7, cy - innerR * 0.2 + sy * 0.7, innerR * 0.05, cx, cy, innerR);
+          g.addColorStop(0, '#85431f');
+          g.addColorStop(0.55, '#4a200d');
+          g.addColorStop(1, '#210c04');
+          ctx.fillStyle = g;
+          ctx.fillRect(cx - innerR * 1.4, cy - innerR * 1.4, innerR * 2.8, innerR * 2.8);
+
+          for (let i = 0; i < state.iceCubes.length; i++) {
+            const c = state.iceCubes[i];
+            const bob = Math.sin(state.time * 2.4 + i) * 1.6;
+            ctx.save();
+            ctx.translate(cx + c.nx * innerR + sx * 1.15 + bob, cy + c.ny * innerR + sy * 1.15);
+            ctx.rotate(c.rot + sx * 0.025);
+            const s = c.size * innerR;
+            ctx.fillStyle = 'rgba(255, 245, 232, 0.24)';
+            ctx.strokeStyle = 'rgba(255, 252, 244, 0.46)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(-s / 2, -s / 2, s, s, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.fillRect(-s * 0.34, -s * 0.34, s * 0.32, s * 0.14);
+            ctx.restore();
+          }
+
+          ctx.strokeStyle = 'rgba(217, 160, 102, 0.38)';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(cx + sx * 0.4, cy + sy * 0.4, innerR * 0.89, 0.3, Math.PI * 1.4);
+          ctx.stroke();
+        } else if (lv.liquidType === 'jelly') {
+          const g = ctx.createRadialGradient(cx - innerR * 0.25 + sx, cy - innerR * 0.25 + sy, innerR * 0.08, cx, cy, innerR * 1.2);
+          g.addColorStop(0, '#fef08a');
+          g.addColorStop(0.5, '#fbbf24');
+          g.addColorStop(1, '#d97706');
+          ctx.fillStyle = g;
+          ctx.fillRect(cx - innerR * 1.4, cy - innerR * 1.4, innerR * 2.8, innerR * 2.8);
+
+          for (const c of state.iceCubes) {
+            ctx.save();
+            ctx.translate(cx + c.nx * innerR + sx * 1.4, cy + c.ny * innerR * 0.78 + sy * 1.4);
+            ctx.rotate(c.rot + sx * 0.03);
+            const s = c.size * innerR * 0.82;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+            ctx.beginPath();
+            ctx.roundRect(-s / 2, -s / 2, s, s, 4);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          ctx.beginPath();
+          ctx.ellipse(cx - innerR * 0.26 + sx * 1.1, cy - innerR * 0.24 + sy * 1.1, innerR * 0.42, innerR * 0.14, -0.3, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+          ctx.fill();
+        } else {
+          const yogGrad = ctx.createRadialGradient(
+            cx - innerR * 0.25 + sx * 0.5,
+            cy - innerR * 0.25 + sy * 0.5,
+            innerR * 0.08,
+            cx,
+            cy,
+            innerR * 1.15
+          );
+          yogGrad.addColorStop(0, '#ffffff');
+          yogGrad.addColorStop(0.38, lv.yogurtBase);
+          yogGrad.addColorStop(1, lv.yogurtShadow);
+          ctx.fillStyle = yogGrad;
+          ctx.fillRect(cx - innerR * 1.4, cy - innerR * 1.4, innerR * 2.8, innerR * 2.8);
+
+          ctx.strokeStyle = lv.liquidType === 'greek' ? 'rgba(220, 200, 165, 0.34)' : 'rgba(255, 255, 255, 0.6)';
+          ctx.lineWidth = lv.liquidType === 'greek' ? 7 : 5;
+          ctx.beginPath();
+          ctx.arc(cx - 5 + sx * 0.45, cy - 5 + sy * 0.45, innerR * 0.52, 0.2, Math.PI * 1.45);
+          ctx.stroke();
+
+          if (lv.fleckColor) {
+            ctx.fillStyle = lv.fleckColor;
+            for (const f of state.flecks) {
+              ctx.save();
+              ctx.globalAlpha = 0.56;
+              ctx.translate(cx + f.nx * innerR + sx * 0.35, cy + f.ny * innerR + sy * 0.35);
+              ctx.rotate(f.rot);
+              ctx.beginPath();
+              ctx.ellipse(0, 0, f.size, f.size * 0.65, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          for (const b of state.bubbles) {
+            ctx.beginPath();
+            ctx.arc(cx + b.nx * innerR + sx * 0.5, cy + b.ny * innerR + sy * 0.5, b.r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+            ctx.fill();
+          }
+        }
+
+        if (state.rippleTime > 0.02 && (lv.liquidType === 'coffee' || lv.liquidType === 'milk')) {
+          const rProg = 1 - state.rippleTime;
+          ctx.beginPath();
+          ctx.arc(cx + sx * 0.5, cy + sy * 0.5, innerR * (0.2 + rProg * 0.72), 0, Math.PI * 2);
+          ctx.strokeStyle = lv.liquidType === 'coffee'
+            ? `rgba(255, 235, 205, ${state.rippleTime * 0.28})`
+            : `rgba(180, 198, 218, ${state.rippleTime * 0.32})`;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        if (lv.stickiness > 0.35) {
+          for (const s of state.smears) {
+            ctx.save();
+            ctx.translate(cx + s.nx * innerR, cy + s.ny * innerR);
+            ctx.rotate(s.rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, s.rx * innerR * 0.72, s.ry * innerR * 0.72, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(155, 138, 118, 0.14)';
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        traceShapePath(ctx, cx, cy, innerR, shape);
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = 'rgba(90, 74, 58, 0.14)';
+        ctx.stroke();
+
+        ctx.restore();
+
+        if (lv.condensation) {
+          drawWaterDroplets();
+        }
+      }
+
+      function drawPrintedLidFace(lv, stretchPx = 0) {
+        const { cx, cy, cupR, tabAngle } = layout;
+        const shape = lv.shape;
+
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, stretchPx, shape);
+        const grad = ctx.createLinearGradient(cx - cupR, cy - cupR, cx + cupR, cy + cupR);
+        grad.addColorStop(0, lv.lidAccent);
+        grad.addColorStop(0.28, lv.lidPrimary);
+        grad.addColorStop(1, lv.lidSecondary);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.save();
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, stretchPx, shape);
+        ctx.clip();
+
+        const shimmerShift = Math.sin(state.time * 0.9 + state.peelProgress * 3.5) * cupR * 0.25;
+        const sheen = ctx.createLinearGradient(
+          cx - cupR + shimmerShift,
+          cy - cupR * 0.65,
+          cx + cupR + shimmerShift,
+          cy + cupR * 0.65
+        );
+        sheen.addColorStop(0, 'rgba(255,255,255,0.44)');
+        sheen.addColorStop(0.28, 'rgba(255,255,255,0.04)');
+        sheen.addColorStop(0.52, 'rgba(255,255,255,0.32)');
+        sheen.addColorStop(0.72, 'rgba(255,255,255,0.04)');
+        sheen.addColorStop(1, 'rgba(0,0,0,0.09)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(cx - cupR * 1.5, cy - cupR * 1.5, cupR * 3, cupR * 3);
+
+        traceShapePath(ctx, cx, cy, cupR * 0.91, shape);
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        traceShapePath(ctx, cx, cy, cupR * 0.82, shape);
+        ctx.strokeStyle = 'rgba(255,255,255,0.52)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.94)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.font = `700 ${Math.round(cupR * 0.088)}px Inter, sans-serif`;
+        ctx.fillText(lv.en, cx, cy - cupR * 0.28);
+
+        ctx.font = `800 ${Math.round(cupR * 0.21)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.fillText(lv.name, cx, cy - cupR * 0.02);
+
+        ctx.font = `500 ${Math.round(cupR * 0.09)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillText(lv.sub, cx, cy + cupR * 0.22);
+
+        ctx.restore();
+
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, stretchPx, shape);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+        ctx.stroke();
+      }
+
+      function drawFoilUndersideWithSmears(lv, nx, ny, foldDist, slideOffset = 0) {
+        const { cx, cy, cupR, innerR, tabAngle } = layout;
+        const shape = lv.shape;
+
+        state.lastFold = { nx, ny, foldDist, slideOffset };
+
+        const px = cx + nx * foldDist;
+        const py = cy + ny * foldDist;
+        const m11 = 1 - 2 * nx * nx;
+        const m12 = -2 * nx * ny;
+        const m21 = -2 * nx * ny;
+        const m22 = 1 - 2 * ny * ny;
+
+        const rtx = px + m11 * (layout.tabX - px) + m12 * (layout.tabY - py) - nx * slideOffset;
+        const rty = py + m21 * (layout.tabX - px) + m22 * (layout.tabY - py) - ny * slideOffset;
+        state.reflectedTabX = rtx;
+        state.reflectedTabY = rty;
+
+        ctx.save();
+        if (slideOffset > 0) {
+          ctx.translate(-nx * slideOffset, -ny * slideOffset);
+        }
+
+        const perpX = -ny;
+        const perpY = nx;
+        const BIG = 1200;
+
+        ctx.beginPath();
+        ctx.moveTo(px - perpX * BIG, py - perpY * BIG);
+        ctx.lineTo(px + perpX * BIG, py + perpY * BIG);
+        ctx.lineTo(px + perpX * BIG - nx * BIG, py + perpY * BIG - ny * BIG);
+        ctx.lineTo(px - perpX * BIG - nx * BIG, py - perpY * BIG - ny * BIG);
+        ctx.closePath();
+        ctx.clip();
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.transform(m11, m12, m21, m22, 0, 0);
+        ctx.translate(-px, -py);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(38, 28, 18, 0.28)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetX = -nx * 7;
+        ctx.shadowOffsetY = -ny * 7;
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, 0, shape);
+        ctx.fillStyle = '#d4d8df';
+        ctx.fill();
+        ctx.restore();
+
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, 0, shape);
+        const foilGrad = ctx.createLinearGradient(
+          px, py,
+          px + nx * (cupR * 2.15), py + ny * (cupR * 2.15)
+        );
+        foilGrad.addColorStop(0.0, '#7c8594');
+        foilGrad.addColorStop(0.055, '#ffffff');
+        foilGrad.addColorStop(0.14, '#dfe4ec');
+        foilGrad.addColorStop(0.38, '#f5f7fa');
+        foilGrad.addColorStop(0.68, '#d4dbe4');
+        foilGrad.addColorStop(0.88, '#eef2f6');
+        foilGrad.addColorStop(1.0, '#c6cdd8');
+        ctx.fillStyle = foilGrad;
+        ctx.fill();
+
+        ctx.save();
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, 0, shape);
+        ctx.clip();
+
+        traceShapePath(ctx, cx, cy, cupR * 0.91, shape);
+        ctx.strokeStyle = 'rgba(115, 125, 140, 0.28)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        for (const s of state.smears) {
+          if (s.wiped) continue;
+          ctx.save();
+          ctx.translate(cx + s.nx * innerR, cy + s.ny * innerR);
+          ctx.rotate(s.rot);
+          ctx.globalAlpha = s.alpha;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s.rx * innerR, s.ry * innerR, 0, 0, Math.PI * 2);
+          ctx.fillStyle = lv.smearColor;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(-s.rx * innerR * 0.2, -s.ry * innerR * 0.2, s.rx * innerR * 0.34, s.ry * innerR * 0.26, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.72)';
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if ((state.tension > 0.42 || state.activeSnag) && state.phase === 'peeling') {
+          const intensity = Math.min(0.85, (state.activeSnag ? 0.52 : 0) + Math.max(0, state.tension - 0.4) * 0.72);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${intensity})`;
+          ctx.lineWidth = state.activeSnag ? 1.8 : 1.3;
+          const snagSide = state.activeSnag ? state.activeSnag.side * 34 : 0;
+          for (let i = -2; i <= 2; i++) {
+            ctx.beginPath();
+            ctx.moveTo(px + perpX * (i * 18 + snagSide), py + perpY * (i * 18 + snagSide));
+            ctx.lineTo(layout.tabX + perpX * i * 5, layout.tabY + perpY * i * 5);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, 0, shape);
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+        ctx.stroke();
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function drawYogurtTendrils(lv, nx, ny, foldDist) {
+        if (state.phase !== 'peeling' || state.peelProgress < 0.08 || state.peelProgress > 0.92) return;
+        if (lv.stickiness < 0.22) return;
+
+        const slowFactor = (state.grabbing && state.speed < lv.sweetMin) ? 0.7 : 0;
+        const pauseFactor = (!state.grabbing && state.pauseTime > 0.3) ? 0.65 : 0;
+        const stretchStrength = Math.min(1, (state.speed * 0.07 + state.tension * 0.5 + slowFactor + pauseFactor) * lv.stickiness);
+        if (stretchStrength < 0.22) return;
+
+        const { cx, cy, innerR } = layout;
+        const dNorm = foldDist / innerR;
+        if (Math.abs(dNorm) >= 0.94) return;
+
+        const halfChord = Math.sqrt(1 - dNorm * dNorm) * innerR * 0.8;
+        const px = cx + nx * foldDist;
+        const py = cy + ny * foldDist;
+        const perpX = -ny;
+        const perpY = nx;
+
+        ctx.save();
+        ctx.strokeStyle = lv.smearColor;
+        ctx.lineCap = 'round';
+        const count = Math.floor(3 + stretchStrength * 4);
+        for (let i = 0; i < count; i++) {
+          const t = ((i + 0.5) / count) * 2 - 1;
+          const bx = px + perpX * (t * halfChord);
+          const by = py + perpY * (t * halfChord);
+          const len = (5 + stretchStrength * 15) * (0.65 + 0.35 * Math.sin(state.time * 10 + i * 2.1));
+
+          ctx.lineWidth = 1.6 + stretchStrength * 2.3;
+          ctx.beginPath();
+          ctx.moveTo(bx + nx * 2, by + ny * 2);
+          ctx.lineTo(bx - nx * len, by - ny * len);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawRippedLid(lv) {
+        const { cx, cy, cupR, tabAngle } = layout;
+        const shape = lv.shape;
+        const nx = Math.cos(tabAngle);
+        const ny = Math.sin(tabAngle);
+        const perpX = -ny;
+        const perpY = nx;
+        const ripDist = cupR * (1 - state.ripProgress * 2);
+        const px = cx + nx * ripDist;
+        const py = cy + ny * ripDist;
+        const BIG = 500;
+        const span = cupR * 1.5;
+
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i < state.ripJagged.length; i++) {
+          const pt = state.ripJagged[i];
+          const along = (pt.t * 2 - 1) * span;
+          const off = pt.offset * cupR + (state.ripIsStrip ? along * 0.42 : 0);
+          const x = px + perpX * along + nx * off;
+          const y = py + perpY * along + ny * off;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.lineTo(px + perpX * span - nx * BIG, py + perpY * span - ny * BIG);
+        ctx.lineTo(px - perpX * span - nx * BIG, py - perpY * span - ny * BIG);
+        ctx.closePath();
+        ctx.clip();
+
+        drawPrintedLidFace(lv, 0);
+        ctx.restore();
+
+        ctx.save();
+        traceShapePath(ctx, cx, cy, cupR + 1, shape);
+        ctx.clip();
+        ctx.beginPath();
+        for (let i = 0; i < state.ripJagged.length; i++) {
+          const pt = state.ripJagged[i];
+          const along = (pt.t * 2 - 1) * span;
+          const off = pt.offset * cupR + (state.ripIsStrip ? along * 0.42 : 0);
+          const x = px + perpX * along + nx * off;
+          const y = py + perpY * along + ny * off;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(-nx * 52, -ny * 52);
+        ctx.rotate(state.ripIsStrip ? -0.35 : -0.18);
+        ctx.beginPath();
+        for (let i = 0; i < state.ripJagged.length; i++) {
+          const pt = state.ripJagged[i];
+          const along = (pt.t * 2 - 1) * span;
+          const off = pt.offset * cupR + (state.ripIsStrip ? along * 0.42 : 0);
+          const x = px + perpX * along + nx * off;
+          const y = py + perpY * along + ny * off;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.lineTo(px + perpX * span + nx * BIG, py + perpY * span + ny * BIG);
+        ctx.lineTo(px - perpX * span + nx * BIG, py - perpY * span + ny * BIG);
+        ctx.closePath();
+        ctx.clip();
+
+        traceLidPath(ctx, cx, cy, cupR, tabAngle, 0, shape);
+        ctx.fillStyle = '#e2e6ec';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawGrabHint(x, y, label, showArrow) {
+        const pulse = 0.5 + 0.5 * Math.sin(state.time * 4.2);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, 15 + pulse * 9, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.88 - pulse * 0.52})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        if (showArrow) {
+          const dirX = -Math.cos(layout.tabAngle);
+          const dirY = -Math.sin(layout.tabAngle);
+          ctx.beginPath();
+          ctx.setLineDash([5, 6]);
+          ctx.moveTo(x + dirX * 26, y + dirY * 26);
+          ctx.lineTo(x + dirX * 66, y + dirY * 66);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        const bx = Math.min(layout.w - 52, Math.max(52, x + 10));
+        const by = Math.min(layout.h - 20, y + 32);
+        ctx.fillStyle = 'rgba(43, 38, 35, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(bx - 44, by - 13, 88, 26, 13);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 11px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx, by);
+        ctx.restore();
+      }
+
+      function drawParticles(dt) {
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.14;
+          p.life -= dt * 1.45;
+          if (p.life <= 0) {
+            state.particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function render(dt) {
+        const lv = LEVELS[currentFlavorKey];
+        const { w, h, cx, cy, cupR, tabAngle } = layout;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Belt rush countdown & belt animation
+        if (gameMode === 'belt') {
+          if (belt.active) {
+            belt.timeLeft -= dt;
+            if (belt.timeLeft <= 0) {
+              belt.timeLeft = 0;
+              updateBeltHudUI();
+              finishBeltMode();
+            } else {
+              updateBeltHudUI();
+            }
+          }
+          const prevSlide = belt.slideX;
+          belt.slideX += (belt.slideTargetX - belt.slideX) * 0.16;
+          belt.trackOffset += (prevSlide - belt.slideX) + (belt.active ? dt * 26 : 0);
+        }
+
+        drawTableAtmosphere();
+
+        if (state.tipTimer > 0) {
+          state.tipTimer -= dt;
+          if (state.tipTimer <= 0) liveTip.style.opacity = '0';
+        }
+        if (state.achToastTimer > 0) {
+          state.achToastTimer -= dt;
+          if (state.achToastTimer <= 0) {
+            achToast.style.opacity = '0';
+            achToast.style.transform = 'translate(-50%, -6px)';
+          }
+        }
+
+        const stiffness = lv.liquidType === 'jelly' ? 140 : 65;
+        const damping = lv.liquidType === 'jelly' ? 6.5 : 8.2;
+        state.sloshVx += (-stiffness * state.sloshX - damping * state.sloshVx) * dt;
+        state.sloshVy += (-stiffness * state.sloshY - damping * state.sloshVy) * dt;
+        state.sloshX = Math.max(-10, Math.min(10, state.sloshX + state.sloshVx * dt));
+        state.sloshY = Math.max(-10, Math.min(10, state.sloshY + state.sloshVy * dt));
+        if (state.rippleTime > 0) state.rippleTime = Math.max(0, state.rippleTime - dt * 1.5);
+
+        state.camZoom += (state.camZoomTarget - state.camZoom) * 0.12;
+
+        if (state.phase === 'peeling' && !state.grabbing) {
+          state.peelProgress += (state.targetProgress - state.peelProgress) * 0.18;
+          state.pauseTime += dt;
+
+          if (state.pauseTime > lv.pauseClingDelay && lv.slowClingRate > 0.25) {
+            if (Math.random() < dt * lv.slowClingRate * 1.4) {
+              spawnSmearsAlongFold(state.peelProgress, 0.55, state.pullDirX, state.pullDirY, true);
+              if (state.tipTimer <= 0) showLiveTip('停太久啦，折痕处开始回粘！', 1.1);
+            }
+          }
+        }
+
+        if (state.phase === 'complete') {
+          const targetSlide = state.inspectMode ? Math.min(layout.cupR * 0.68, 78) : Math.min(layout.cupR * 0.55, 62);
+          state.completeSlide += (targetSlide - state.completeSlide) * 0.12;
+        }
+
+        ctx.save();
+        ctx.translate(belt.slideX, 0);
+        ctx.translate(cx, cy);
+        ctx.scale(state.camZoom, state.camZoom);
+        ctx.translate(-cx, -cy);
+
+        drawCupBase(lv);
+
+        if (state.phase === 'sealed' || state.phase === 'popping') {
+          const jitterX = state.phase === 'popping' ? (Math.random() - 0.5) * state.sealStretch * 2 : 0;
+          const jitterY = state.phase === 'popping' ? (Math.random() - 0.5) * state.sealStretch * 2 : 0;
+          ctx.save();
+          ctx.translate(jitterX, jitterY);
+          drawPrintedLidFace(lv, state.sealStretch * 9);
+          ctx.restore();
+          if (state.phase === 'sealed' && Math.abs(belt.slideX) < 18) {
+            drawGrabHint(layout.tabX, layout.tabY, '按住这里撕开', true);
+          }
+        } else if (state.phase === 'peeling' || state.phase === 'complete') {
+          const idealNx = Math.cos(tabAngle);
+          const idealNy = Math.sin(tabAngle);
+          let nx = idealNx;
+          let ny = idealNy;
+
+          if (state.phase === 'peeling') {
+            nx = idealNx * 0.55 + (-state.pullDirX) * 0.45;
+            ny = idealNy * 0.55 + (-state.pullDirY) * 0.45;
+            const len = Math.hypot(nx, ny) || 1;
+            nx /= len;
+            ny /= len;
+          }
+
+          const foldSpan = lv.shape === 'square' ? 1.24 : 1.08;
+          const foldDist = cupR * (foldSpan - state.peelProgress * (foldSpan * 2));
+
+          const shakeMag = state.phase === 'peeling'
+            ? (state.activeSnag ? 2.9 : state.tension > 0.65 ? (state.tension - 0.65) * 5.2 : 0)
+            : 0;
+          const sx = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag : 0;
+          const sy = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag : 0;
+
+          ctx.save();
+          ctx.translate(sx, sy);
+
+          if (state.peelProgress < 0.99) {
+            const px = cx + nx * foldDist;
+            const py = cy + ny * foldDist;
+            const perpX = -ny;
+            const perpY = nx;
+            const BIG = 1200;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(px - perpX * BIG, py - perpY * BIG);
+            ctx.lineTo(px + perpX * BIG, py + perpY * BIG);
+            ctx.lineTo(px + perpX * BIG - nx * BIG, py + perpY * BIG - ny * BIG);
+            ctx.lineTo(px - perpX * BIG - nx * BIG, py - perpY * BIG - ny * BIG);
+            ctx.closePath();
+            ctx.clip();
+
+            drawPrintedLidFace(lv, 0);
+            ctx.restore();
+          }
+
+          drawYogurtTendrils(lv, nx, ny, foldDist);
+          drawFoilUndersideWithSmears(lv, nx, ny, foldDist, state.completeSlide);
+
+          ctx.restore();
+
+          if (state.phase === 'peeling' && !state.grabbing) {
+            drawGrabHint(state.reflectedTabX, state.reflectedTabY, '捏住继续撕', false);
+          }
+        } else if (state.phase === 'ripped') {
+          drawRippedLid(lv);
+        }
+
+        ctx.restore();
+        drawParticles(dt);
+      }
+
+      // ==========================================
+      // 6. Main Loop & UI Event Bindings
+      // ==========================================
+      let lastTime = 0;
+      let rafId = null;
+
+      function loop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+        state.time += dt;
+
+        if (state.phase === 'peeling' && (!state.grabbing || state.speed < 0.35)) {
+          state.speed *= 0.85;
+          state.tension = Math.max(0, state.tension - dt * 0.28);
+          sound.updatePeelSound(state.speed, state.tension, false);
+          updateTensionUI(state.tension);
+          if (!state.grabbing) updateSpeedUI(0);
+        }
+
+        render(dt);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+
+      flavorBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-flavor]');
+        if (!btn) return;
+        const key = btn.getAttribute('data-flavor');
+        if (!LEVELS[key]) return;
+        currentFlavorKey = key;
+        resetCup(false);
+      });
+
+      modeFreeBtn.addEventListener('click', () => {
+        if (gameMode !== 'free') switchToFreeMode();
+      });
+      modeBeltBtn.addEventListener('click', () => {
+        startBeltMode();
+      });
+      beltRestartBtn.addEventListener('click', () => startBeltMode());
+      beltPlayAgainBtn.addEventListener('click', () => startBeltMode());
+      beltBackFreeBtn.addEventListener('click', () => switchToFreeMode());
+
+      museumBtn.addEventListener('click', () => {
+        renderMuseumModal();
+        museumModal.classList.remove('hidden');
+      });
+      closeMuseumBtn.addEventListener('click', () => {
+        museumModal.classList.add('hidden');
+      });
+
+      soundToggle.addEventListener('click', () => {
+        sound.muted = !sound.muted;
+        soundIconOn.classList.toggle('hidden', sound.muted);
+        soundIconOff.classList.toggle('hidden', !sound.muted);
+        if (sound.muted) sound.stopPeelLoop();
+      });
+
+      topResetBtn.addEventListener('click', () => {
+        if (gameMode === 'belt') startBeltMode();
+        else resetCup(false);
+      });
+      nextCupBtn.addEventListener('click', () => resetCup(false));
+      inspectNextBtn.addEventListener('click', () => resetCup(false));
+
+      nextLevelBtn.addEventListener('click', () => {
+        const curIdx = LEVEL_ORDER.indexOf(currentFlavorKey);
+        if (curIdx >= 0 && curIdx < LEVEL_ORDER.length - 1) {
+          currentFlavorKey = LEVEL_ORDER[curIdx + 1];
+        }
+        resetCup(false);
+      });
+
+      inspectBtn.addEventListener('click', () => {
+        resultModal.classList.add('hidden');
+        inspectNextBtn.classList.remove('hidden');
+        state.inspectMode = true;
+        if (state.phase === 'complete' && state.initialSmearCount > 0) {
+          canvas.classList.add('wiping');
+          scrapeText.textContent = `在盖子背面滑动，把 ${state.initialSmearCount} 处精华刮干净！`;
+          scrapeBanner.classList.remove('hidden');
+        }
+      });
+
+      window.addEventListener('resize', () => resizeCanvas());
+
+      window.onload = function () {
+        if (rafId) cancelAnimationFrame(rafId);
+        updateMuseumBadge();
+        resizeCanvas();
+        resetCup(false);
+        rafId = requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
